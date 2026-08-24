@@ -173,3 +173,23 @@ func (fa *FlashClient) EradicateVolumeGroup(id string) error {
 	}
 	return nil
 }
+
+func (fa *FlashClient) GetVolumeGroupMembers(id string) ([]VolumeGroupMember, error) {
+	err := fa.RefreshSession()
+	if err != nil {
+		return nil, fmt.Errorf("failed to refresh session: %v", err)
+	}
+
+	uri := "/volume-groups/volumes"
+	result := Results[VolumeGroupMember]{}
+	res, err := fa.RestClient.R().
+		SetQueryParam("group_ids", id).
+		SetResult(&result).
+		Get(uri)
+	if err != nil {
+		return nil, err
+	} else if res.StatusCode() != http.StatusOK {
+		return nil, fmt.Errorf("failed to get volume group members, got status code %d", res.StatusCode())
+	}
+	return result.Items, nil
+}
