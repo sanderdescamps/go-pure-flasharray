@@ -17,7 +17,7 @@ var FARestUserAgentBase string = "Dev_Pure_FA_OpenMetrics_exporter"
 
 var FARestUserAgent string = FARestUserAgentBase + "/" + UserAgentVersion
 
-type FAClient struct {
+type FlashClient struct {
 	apiToken   string
 	RestClient *resty.Client
 
@@ -42,7 +42,7 @@ func (t *Token) ExpiresSoon() bool {
 	return time.Until(t.Expires) < 30*time.Second
 }
 
-func (fa *FAClient) RefreshSession() error {
+func (fa *FlashClient) RefreshSession() error {
 	fa.tokenLock.Lock()
 	defer fa.tokenLock.Unlock()
 	if fa.xAuthToken == nil || fa.xAuthToken.ExpiresSoon() {
@@ -109,7 +109,7 @@ func GetAPISupportedVersions(endpoint string, insecure bool) (ApiVersions, error
 	return result.Versions, nil
 }
 
-func (fa *FAClient) GetVersions() (ApiVersions, error) {
+func (fa *FlashClient) GetVersions() (ApiVersions, error) {
 	return GetAPISupportedVersions(fa.endPoint, fa.insecure)
 }
 
@@ -131,7 +131,7 @@ func DefaultClientConfig() ClientConfig {
 	}
 }
 
-func NewRestClient(endpoint string, apitoken string, config ...ClientConfig) (*FAClient, error) {
+func NewFlashClient(endpoint string, apitoken string, config ...ClientConfig) (*FlashClient, error) {
 	var cfg ClientConfig
 	if len(config) == 0 {
 		cfg = DefaultClientConfig()
@@ -172,7 +172,7 @@ func NewRestClient(endpoint string, apitoken string, config ...ClientConfig) (*F
 		client.SetDebug(true)
 	}
 
-	fa := &FAClient{
+	fa := &FlashClient{
 		endPoint:   endpoint,
 		apiToken:   apitoken,
 		apiVersion: apiVersion,
@@ -184,7 +184,7 @@ func NewRestClient(endpoint string, apitoken string, config ...ClientConfig) (*F
 	return fa, nil
 }
 
-func (fa *FAClient) Close() error {
+func (fa *FlashClient) Close() error {
 	fa.tokenLock.Lock()
 	defer fa.tokenLock.Unlock()
 	if fa.xAuthToken == nil {

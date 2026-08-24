@@ -70,7 +70,7 @@ type EradicationConfig struct {
 	ManualEradication string `json:"manual_eradication"`
 }
 
-func (fa *FAClient) GetArrays() ([]Array, error) {
+func (fa *FlashClient) GetArrays() ([]Array, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)

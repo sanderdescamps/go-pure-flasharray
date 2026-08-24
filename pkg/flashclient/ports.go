@@ -14,7 +14,7 @@ type Port struct {
 	Failover string `json:"failover"`
 }
 
-func (fa *FAClient) GetPorts() ([]Port, error) {
+func (fa *FlashClient) GetPorts() ([]Port, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)

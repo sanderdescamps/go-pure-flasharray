@@ -26,7 +26,7 @@ type Alert struct {
 	Updated          int64  `json:"updated"`
 }
 
-func (fa *FAClient) GetAlerts() ([]Alert, error) {
+func (fa *FlashClient) GetAlerts() ([]Alert, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)

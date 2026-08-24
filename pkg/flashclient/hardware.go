@@ -20,7 +20,7 @@ type Hardware struct {
 	Voltage         int    `json:"voltage"`
 }
 
-func (fa *FAClient) GetHardware() ([]Hardware, error) {
+func (fa *FlashClient) GetHardware() ([]Hardware, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)

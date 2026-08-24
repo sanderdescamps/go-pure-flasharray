@@ -40,7 +40,7 @@ func NewExportCommand() *cobra.Command {
 				Debug:      false,
 			}
 
-			client, err := flashclient.NewRestClient(endpoint, apiToken, cfg)
+			client, err := flashclient.NewFlashClient(endpoint, apiToken, cfg)
 			if err != nil {
 				return fmt.Errorf("failed to create REST client: %w", err)
 			}

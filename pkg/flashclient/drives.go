@@ -14,7 +14,7 @@ type Drive struct {
 	Type     string  `json:"type"`
 }
 
-func (fa *FAClient) GetDrives() ([]Drive, error) {
+func (fa *FlashClient) GetDrives() ([]Drive, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)

@@ -44,7 +44,7 @@ type HostGroupMember struct {
 	Member HostShort      `json:"member"`
 }
 
-func (fa *FAClient) GetHostGroups() ([]HostGroup, error) {
+func (fa *FlashClient) GetHostGroups() ([]HostGroup, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -64,7 +64,7 @@ func (fa *FAClient) GetHostGroups() ([]HostGroup, error) {
 	return result.Items, nil
 }
 
-func (fa *FAClient) GetHostGroup(name string) (*HostGroup, error) {
+func (fa *FlashClient) GetHostGroup(name string) (*HostGroup, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -89,7 +89,7 @@ func (fa *FAClient) GetHostGroup(name string) (*HostGroup, error) {
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) CreateHostGroup(name string) (*HostGroup, error) {
+func (fa *FlashClient) CreateHostGroup(name string) (*HostGroup, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -113,7 +113,7 @@ func (fa *FAClient) CreateHostGroup(name string) (*HostGroup, error) {
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) UpdateHostGroup(name string, patch HostGroupPatchBody) (*HostGroup, error) {
+func (fa *FlashClient) UpdateHostGroup(name string, patch HostGroupPatchBody) (*HostGroup, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -138,7 +138,7 @@ func (fa *FAClient) UpdateHostGroup(name string, patch HostGroupPatchBody) (*Hos
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) DeleteHostGroup(name string) error {
+func (fa *FlashClient) DeleteHostGroup(name string) error {
 	err := fa.RefreshSession()
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %v", err)
@@ -160,7 +160,7 @@ func (fa *FAClient) DeleteHostGroup(name string) error {
 // GetHostGroupMembers returns all the HostGroupsMembers of all the hosts that are member of certain host groups.
 // If hostGroupNames is empty, it returns all the members of all the host groups.
 // If hostNames is empty, it returns all the members of the specified host groups.
-func (fa *FAClient) GetHostGroupMembers(hostGroupName []string, hostNames []string) ([]HostGroupMember, error) {
+func (fa *FlashClient) GetHostGroupMembers(hostGroupName []string, hostNames []string) ([]HostGroupMember, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -189,7 +189,7 @@ func (fa *FAClient) GetHostGroupMembers(hostGroupName []string, hostNames []stri
 }
 
 // AddHostGroupMembers adds members to a host group. It returns the added members.
-func (fa *FAClient) AddHostGroupMembers(hostGroupName string, hostNames []string) ([]HostGroupMember, error) {
+func (fa *FlashClient) AddHostGroupMembers(hostGroupName string, hostNames []string) ([]HostGroupMember, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -212,7 +212,7 @@ func (fa *FAClient) AddHostGroupMembers(hostGroupName string, hostNames []string
 }
 
 // DeleteHostGroupMembers removes members from a host group.
-func (fa *FAClient) DeleteHostGroupMembers(hostGroupName string, hostNames []string) error {
+func (fa *FlashClient) DeleteHostGroupMembers(hostGroupName string, hostNames []string) error {
 	err := fa.RefreshSession()
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %v", err)

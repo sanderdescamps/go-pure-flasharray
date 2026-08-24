@@ -409,7 +409,7 @@ func NewArrayFromDir(dir string, arrayOptions ...ArrayOption) (*Array, error) {
 	return array, nil
 }
 
-func NewArrayFromClient(client *flashclient.FAClient, arrayOptions ...ArrayOption) (*Array, error) {
+func NewArrayFromClient(client *flashclient.FlashClient, arrayOptions ...ArrayOption) (*Array, error) {
 
 	hosts, err := client.GetHosts()
 	if err != nil {

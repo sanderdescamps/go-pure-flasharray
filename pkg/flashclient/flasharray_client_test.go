@@ -87,10 +87,10 @@ func parseEndpoint(endpoint string) (string, int, error) {
 	return host, portInt, nil
 }
 
-func setupTestClient(t *testing.T) (*flashclient.FAClient, func()) {
+func setupTestClient(t *testing.T) (*flashclient.FlashClient, func()) {
 	endpoint, apiToken, cfg := readEnvs(t)
 
-	client, err := flashclient.NewRestClient(endpoint, apiToken, cfg)
+	client, err := flashclient.NewFlashClient(endpoint, apiToken, cfg)
 	if err != nil {
 		t.Fatalf("Failed to create new REST client: %v", err)
 	}
@@ -106,7 +106,7 @@ func setupTestClient(t *testing.T) (*flashclient.FAClient, func()) {
 func TestNewRestClient(t *testing.T) {
 	t.Run("login", func(t *testing.T) {
 		endpoint, apiToken, cfg := readEnvs(t)
-		client, err := flashclient.NewRestClient(endpoint, apiToken, cfg)
+		client, err := flashclient.NewFlashClient(endpoint, apiToken, cfg)
 		if err != nil {
 			t.Fatalf("Failed to create new REST client, got %v", err)
 		}

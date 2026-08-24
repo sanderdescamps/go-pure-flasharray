@@ -104,7 +104,7 @@ type HostPatchBody struct {
 	WWNs []string `json:"wwns,omitempty"`
 }
 
-func (fa *FAClient) GetHosts() ([]Host, error) {
+func (fa *FlashClient) GetHosts() ([]Host, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -124,7 +124,7 @@ func (fa *FAClient) GetHosts() ([]Host, error) {
 	return result.Items, nil
 }
 
-func (fa *FAClient) GetHost(name string) (*Host, error) {
+func (fa *FlashClient) GetHost(name string) (*Host, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -149,7 +149,7 @@ func (fa *FAClient) GetHost(name string) (*Host, error) {
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) CreateHost(name string, body HostPostBody) (*Host, error) {
+func (fa *FlashClient) CreateHost(name string, body HostPostBody) (*Host, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -174,7 +174,7 @@ func (fa *FAClient) CreateHost(name string, body HostPostBody) (*Host, error) {
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) DeleteHost(name string) error {
+func (fa *FlashClient) DeleteHost(name string) error {
 	err := fa.RefreshSession()
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %v", err)
@@ -192,7 +192,7 @@ func (fa *FAClient) DeleteHost(name string) error {
 	return nil
 }
 
-func (fa *FAClient) UpdateHost(name string, body HostPatchBody) (*Host, error) {
+func (fa *FlashClient) UpdateHost(name string, body HostPatchBody) (*Host, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)

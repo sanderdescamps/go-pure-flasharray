@@ -125,7 +125,7 @@ type VolumeSnapshotPatchBody struct {
 	Name *string `json:"name,omitempty"`
 }
 
-func (fa *FAClient) GetVolumeSnapshots() ([]VolumeSnapshot, error) {
+func (fa *FlashClient) GetVolumeSnapshots() ([]VolumeSnapshot, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -144,7 +144,7 @@ func (fa *FAClient) GetVolumeSnapshots() ([]VolumeSnapshot, error) {
 	return result.Items, nil
 }
 
-func (fa *FAClient) GetVolumeSnapshotsForVolume(volumeIds ...string) ([]VolumeSnapshot, error) {
+func (fa *FlashClient) GetVolumeSnapshotsForVolume(volumeIds ...string) ([]VolumeSnapshot, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -164,7 +164,7 @@ func (fa *FAClient) GetVolumeSnapshotsForVolume(volumeIds ...string) ([]VolumeSn
 	return result.Items, nil
 }
 
-func (fa *FAClient) GetVolumeSnapshot(snapshotId string) (*VolumeSnapshot, error) {
+func (fa *FlashClient) GetVolumeSnapshot(snapshotId string) (*VolumeSnapshot, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -187,7 +187,7 @@ func (fa *FAClient) GetVolumeSnapshot(snapshotId string) (*VolumeSnapshot, error
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) GetVolumeSnapshotByName(snapshotName string) (*VolumeSnapshot, error) {
+func (fa *FlashClient) GetVolumeSnapshotByName(snapshotName string) (*VolumeSnapshot, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -210,7 +210,7 @@ func (fa *FAClient) GetVolumeSnapshotByName(snapshotName string) (*VolumeSnapsho
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) CreateVolumeSnapshot(volumeId string, snapshotPost VolumeSnapshotPostBody) (*VolumeSnapshot, error) {
+func (fa *FlashClient) CreateVolumeSnapshot(volumeId string, snapshotPost VolumeSnapshotPostBody) (*VolumeSnapshot, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -234,7 +234,7 @@ func (fa *FAClient) CreateVolumeSnapshot(volumeId string, snapshotPost VolumeSna
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) UpdateVolumeSnapshot(snapshotId string, snapshotPatch VolumeSnapshotPatchBody) (*VolumeSnapshot, error) {
+func (fa *FlashClient) UpdateVolumeSnapshot(snapshotId string, snapshotPatch VolumeSnapshotPatchBody) (*VolumeSnapshot, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -258,7 +258,7 @@ func (fa *FAClient) UpdateVolumeSnapshot(snapshotId string, snapshotPatch Volume
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) DestroyVolumeSnapshot(snapshotId string) error {
+func (fa *FlashClient) DestroyVolumeSnapshot(snapshotId string) error {
 	_, err := fa.UpdateVolumeSnapshot(snapshotId, VolumeSnapshotPatchBody{Destroyed: toPtr(true)})
 	if err != nil {
 		return fmt.Errorf("failed to destroy volume snapshot: %v", err)
@@ -267,7 +267,7 @@ func (fa *FAClient) DestroyVolumeSnapshot(snapshotId string) error {
 	return nil
 }
 
-func (fa *FAClient) EradicateVolumeSnapshot(snapshotId string) error {
+func (fa *FlashClient) EradicateVolumeSnapshot(snapshotId string) error {
 	err := fa.RefreshSession()
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %v", err)

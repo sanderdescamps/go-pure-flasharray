@@ -47,7 +47,7 @@ type PodShort struct {
 	Name string `json:"name"`
 }
 
-func (fa *FAClient) GetPods() ([]Pod, error) {
+func (fa *FlashClient) GetPods() ([]Pod, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -67,7 +67,7 @@ func (fa *FAClient) GetPods() ([]Pod, error) {
 	return result.Items, nil
 }
 
-func (fa *FAClient) GetPod(id string) (*Pod, error) {
+func (fa *FlashClient) GetPod(id string) (*Pod, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -91,7 +91,7 @@ func (fa *FAClient) GetPod(id string) (*Pod, error) {
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) GetPodByName(name string) (*Pod, error) {
+func (fa *FlashClient) GetPodByName(name string) (*Pod, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -115,7 +115,7 @@ func (fa *FAClient) GetPodByName(name string) (*Pod, error) {
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) CreatePod(name string, podPost PodPostBody) (*Pod, error) {
+func (fa *FlashClient) CreatePod(name string, podPost PodPostBody) (*Pod, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -140,7 +140,7 @@ func (fa *FAClient) CreatePod(name string, podPost PodPostBody) (*Pod, error) {
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) UpdatePod(id string, podPatch PodPatchBody) (*Pod, error) {
+func (fa *FlashClient) UpdatePod(id string, podPatch PodPatchBody) (*Pod, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -165,14 +165,14 @@ func (fa *FAClient) UpdatePod(id string, podPatch PodPatchBody) (*Pod, error) {
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) DestroyPod(id string) error {
+func (fa *FlashClient) DestroyPod(id string) error {
 	_, err := fa.UpdatePod(id, PodPatchBody{
 		Destroyed: toPtr(true),
 	})
 	return err
 }
 
-func (fa *FAClient) EradicatePod(id string) error {
+func (fa *FlashClient) EradicatePod(id string) error {
 	err := fa.RefreshSession()
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %v", err)

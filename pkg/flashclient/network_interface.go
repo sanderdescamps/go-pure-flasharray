@@ -78,7 +78,7 @@ type FibreChannel struct {
 	Wwn string `json:"wwn,omitempty"`
 }
 
-func (fa *FAClient) GetNetworkInterfaces() ([]NetworkInterface, error) {
+func (fa *FlashClient) GetNetworkInterfaces() ([]NetworkInterface, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)

@@ -25,7 +25,7 @@ type ConnectionPostBody struct {
 	ProtocolEndpoint *ProtocolEndpoint `json:"protocol_endpoint,omitempty"`
 }
 
-func (fa *FAClient) GetConnections() ([]Connection, error) {
+func (fa *FlashClient) GetConnections() ([]Connection, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -45,7 +45,7 @@ func (fa *FAClient) GetConnections() ([]Connection, error) {
 	return result.Items, nil
 }
 
-func (fa *FAClient) CreateHostConnections(hostNames []string, volumeIds []string, post ConnectionPostBody) ([]Connection, error) {
+func (fa *FlashClient) CreateHostConnections(hostNames []string, volumeIds []string, post ConnectionPostBody) ([]Connection, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -68,7 +68,7 @@ func (fa *FAClient) CreateHostConnections(hostNames []string, volumeIds []string
 	return result.Items, nil
 }
 
-func (fa *FAClient) CreateHostGroupConnections(hostGroupNames []string, volumeIds []string, post ConnectionPostBody) ([]Connection, error) {
+func (fa *FlashClient) CreateHostGroupConnections(hostGroupNames []string, volumeIds []string, post ConnectionPostBody) ([]Connection, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -91,7 +91,7 @@ func (fa *FAClient) CreateHostGroupConnections(hostGroupNames []string, volumeId
 	return result.Items, nil
 }
 
-func (fa *FAClient) DeleteHostConnections(hostNames []string, volumeIds []string) error {
+func (fa *FlashClient) DeleteHostConnections(hostNames []string, volumeIds []string) error {
 	err := fa.RefreshSession()
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %v", err)
@@ -111,7 +111,7 @@ func (fa *FAClient) DeleteHostConnections(hostNames []string, volumeIds []string
 	return nil
 }
 
-func (fa *FAClient) DeleteHostGroupConnections(hostGroupNames []string, volumeIds []string) error {
+func (fa *FlashClient) DeleteHostGroupConnections(hostGroupNames []string, volumeIds []string) error {
 	err := fa.RefreshSession()
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %v", err)

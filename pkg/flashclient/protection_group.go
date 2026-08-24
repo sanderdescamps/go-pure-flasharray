@@ -147,7 +147,7 @@ type ProtectionGroupVolumeMember struct {
 	Member  VolumeShort          `json:"member"`
 }
 
-func (fa *FAClient) GetProtectionGroups() ([]ProtectionGroup, error) {
+func (fa *FlashClient) GetProtectionGroups() ([]ProtectionGroup, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -167,7 +167,7 @@ func (fa *FAClient) GetProtectionGroups() ([]ProtectionGroup, error) {
 	return result.Items, nil
 }
 
-func (fa *FAClient) GetProtectionGroup(id string) (*ProtectionGroup, error) {
+func (fa *FlashClient) GetProtectionGroup(id string) (*ProtectionGroup, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -191,7 +191,7 @@ func (fa *FAClient) GetProtectionGroup(id string) (*ProtectionGroup, error) {
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) GetProtectionGroupByName(name string) (*ProtectionGroup, error) {
+func (fa *FlashClient) GetProtectionGroupByName(name string) (*ProtectionGroup, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -215,7 +215,7 @@ func (fa *FAClient) GetProtectionGroupByName(name string) (*ProtectionGroup, err
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) CreateProtectionGroup(name string) (*ProtectionGroup, error) {
+func (fa *FlashClient) CreateProtectionGroup(name string) (*ProtectionGroup, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -239,7 +239,7 @@ func (fa *FAClient) CreateProtectionGroup(name string) (*ProtectionGroup, error)
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) UpdateProtectionGroup(id string, patch ProtectionGroupPatchBody) (*ProtectionGroup, error) {
+func (fa *FlashClient) UpdateProtectionGroup(id string, patch ProtectionGroupPatchBody) (*ProtectionGroup, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -264,7 +264,7 @@ func (fa *FAClient) UpdateProtectionGroup(id string, patch ProtectionGroupPatchB
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) DestroyProtectionGroup(id string) error {
+func (fa *FlashClient) DestroyProtectionGroup(id string) error {
 	_, err := fa.UpdateProtectionGroup(id, ProtectionGroupPatchBody{Destroyed: toPtr(true)})
 	if err != nil {
 		return fmt.Errorf("failed to destroy protection group: %v", err)
@@ -273,7 +273,7 @@ func (fa *FAClient) DestroyProtectionGroup(id string) error {
 	return nil
 }
 
-func (fa *FAClient) EradicateProtectionGroup(id string) error {
+func (fa *FlashClient) EradicateProtectionGroup(id string) error {
 	err := fa.RefreshSession()
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %v", err)
@@ -292,7 +292,7 @@ func (fa *FAClient) EradicateProtectionGroup(id string) error {
 	return nil
 }
 
-func (fa *FAClient) GetAllProtectionGroupHostMembers() ([]ProtectionGroupHostMember, error) {
+func (fa *FlashClient) GetAllProtectionGroupHostMembers() ([]ProtectionGroupHostMember, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -312,7 +312,7 @@ func (fa *FAClient) GetAllProtectionGroupHostMembers() ([]ProtectionGroupHostMem
 	return result.Items, nil
 }
 
-func (fa *FAClient) GetProtectionGroupHostMembers(pgId string) ([]ProtectionGroupHostMember, error) {
+func (fa *FlashClient) GetProtectionGroupHostMembers(pgId string) ([]ProtectionGroupHostMember, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -333,7 +333,7 @@ func (fa *FAClient) GetProtectionGroupHostMembers(pgId string) ([]ProtectionGrou
 	return result.Items, nil
 }
 
-func (fa *FAClient) AddHostToProtectionGroup(pgId string, hostName string) error {
+func (fa *FlashClient) AddHostToProtectionGroup(pgId string, hostName string) error {
 	err := fa.RefreshSession()
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %v", err)
@@ -353,7 +353,7 @@ func (fa *FAClient) AddHostToProtectionGroup(pgId string, hostName string) error
 	return nil
 }
 
-func (fa *FAClient) RemoveHostFromProtectionGroup(pgId string, hostName string) error {
+func (fa *FlashClient) RemoveHostFromProtectionGroup(pgId string, hostName string) error {
 	err := fa.RefreshSession()
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %v", err)
@@ -373,7 +373,7 @@ func (fa *FAClient) RemoveHostFromProtectionGroup(pgId string, hostName string) 
 	return nil
 }
 
-func (fa *FAClient) GetAllProtectionGroupHostGroupMembers() ([]ProtectionGroupHostGroupMember, error) {
+func (fa *FlashClient) GetAllProtectionGroupHostGroupMembers() ([]ProtectionGroupHostGroupMember, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -393,7 +393,7 @@ func (fa *FAClient) GetAllProtectionGroupHostGroupMembers() ([]ProtectionGroupHo
 	return result.Items, nil
 }
 
-func (fa *FAClient) GetProtectionGroupHostGroupMembers(pgId string) ([]ProtectionGroupHostGroupMember, error) {
+func (fa *FlashClient) GetProtectionGroupHostGroupMembers(pgId string) ([]ProtectionGroupHostGroupMember, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -414,7 +414,7 @@ func (fa *FAClient) GetProtectionGroupHostGroupMembers(pgId string) ([]Protectio
 	return result.Items, nil
 }
 
-func (fa *FAClient) AddHostGroupToProtectionGroup(pgId string, hostGroupName string) error {
+func (fa *FlashClient) AddHostGroupToProtectionGroup(pgId string, hostGroupName string) error {
 	err := fa.RefreshSession()
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %v", err)
@@ -434,7 +434,7 @@ func (fa *FAClient) AddHostGroupToProtectionGroup(pgId string, hostGroupName str
 	return nil
 }
 
-func (fa *FAClient) RemoveHostGroupFromProtectionGroup(pgId string, hostGroupName string) error {
+func (fa *FlashClient) RemoveHostGroupFromProtectionGroup(pgId string, hostGroupName string) error {
 	err := fa.RefreshSession()
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %v", err)
@@ -454,7 +454,7 @@ func (fa *FAClient) RemoveHostGroupFromProtectionGroup(pgId string, hostGroupNam
 	return nil
 }
 
-func (fa *FAClient) GetAllProtectionGroupVolumeMembers() ([]ProtectionGroupVolumeMember, error) {
+func (fa *FlashClient) GetAllProtectionGroupVolumeMembers() ([]ProtectionGroupVolumeMember, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -474,7 +474,7 @@ func (fa *FAClient) GetAllProtectionGroupVolumeMembers() ([]ProtectionGroupVolum
 	return result.Items, nil
 }
 
-func (fa *FAClient) GetProtectionGroupVolumeMembers(pgId string) ([]ProtectionGroupVolumeMember, error) {
+func (fa *FlashClient) GetProtectionGroupVolumeMembers(pgId string) ([]ProtectionGroupVolumeMember, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -495,7 +495,7 @@ func (fa *FAClient) GetProtectionGroupVolumeMembers(pgId string) ([]ProtectionGr
 	return result.Items, nil
 }
 
-func (fa *FAClient) AddVolumeToProtectionGroup(pgId string, volumeId string) error {
+func (fa *FlashClient) AddVolumeToProtectionGroup(pgId string, volumeId string) error {
 	err := fa.RefreshSession()
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %v", err)
@@ -515,7 +515,7 @@ func (fa *FAClient) AddVolumeToProtectionGroup(pgId string, volumeId string) err
 	return nil
 }
 
-func (fa *FAClient) RemoveVolumeFromProtectionGroup(pgId string, volumeId string) error {
+func (fa *FlashClient) RemoveVolumeFromProtectionGroup(pgId string, volumeId string) error {
 	err := fa.RefreshSession()
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %v", err)

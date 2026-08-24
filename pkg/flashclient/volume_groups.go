@@ -37,7 +37,7 @@ type VolumeGroupMember struct {
 	Member VolumeShort      `json:"member"`
 }
 
-func (fa *FAClient) GetVolumeGroups() ([]VolumeGroup, error) {
+func (fa *FlashClient) GetVolumeGroups() ([]VolumeGroup, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -56,7 +56,7 @@ func (fa *FAClient) GetVolumeGroups() ([]VolumeGroup, error) {
 	return result.Items, nil
 }
 
-func (fa *FAClient) GetVolumeGroup(id string) (*VolumeGroup, error) {
+func (fa *FlashClient) GetVolumeGroup(id string) (*VolumeGroup, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -73,13 +73,10 @@ func (fa *FAClient) GetVolumeGroup(id string) (*VolumeGroup, error) {
 	} else if res.StatusCode() != http.StatusOK {
 		return nil, fmt.Errorf("failed to get volume groups, got status code %d", res.StatusCode())
 	}
-	if len(result.Items) == 0 {
-		return nil, fmt.Errorf("volume group with ID %s not found", id)
-	}
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) GetVolumeGroupByName(name string) (*VolumeGroup, error) {
+func (fa *FlashClient) GetVolumeGroupByName(name string) (*VolumeGroup, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -102,7 +99,7 @@ func (fa *FAClient) GetVolumeGroupByName(name string) (*VolumeGroup, error) {
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) CreateVolumeGroup(name string, vGroupPost VolumeGroupPost) (*VolumeGroup, error) {
+func (fa *FlashClient) CreateVolumeGroup(name string, vGroupPost VolumeGroupPost) (*VolumeGroup, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -127,7 +124,7 @@ func (fa *FAClient) CreateVolumeGroup(name string, vGroupPost VolumeGroupPost) (
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) UpdateVolumeGroup(id string, vGroupPatch VolumeGroupPatch) (*VolumeGroup, error) {
+func (fa *FlashClient) UpdateVolumeGroup(id string, vGroupPatch VolumeGroupPatch) (*VolumeGroup, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -152,14 +149,14 @@ func (fa *FAClient) UpdateVolumeGroup(id string, vGroupPatch VolumeGroupPatch) (
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) DestroyVolumeGroup(id string) error {
+func (fa *FlashClient) DestroyVolumeGroup(id string) error {
 	_, err := fa.UpdateVolumeGroup(id, VolumeGroupPatch{
 		Destroyed: toPtr(true),
 	})
 	return err
 }
 
-func (fa *FAClient) EradicateVolumeGroup(id string) error {
+func (fa *FlashClient) EradicateVolumeGroup(id string) error {
 	err := fa.RefreshSession()
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %v", err)

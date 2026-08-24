@@ -55,7 +55,7 @@ type ProtectionGroupSnapshotPatchBody struct {
 	EradicationConfig *ProtectionGroupEradicationConfig `json:"eradication_config,omitempty"`
 }
 
-func (fa *FAClient) GetProtectionGroupSnapshots() ([]ProtectionGroupSnapshot, error) {
+func (fa *FlashClient) GetProtectionGroupSnapshots() ([]ProtectionGroupSnapshot, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -75,7 +75,7 @@ func (fa *FAClient) GetProtectionGroupSnapshots() ([]ProtectionGroupSnapshot, er
 	return result.Items, nil
 }
 
-func (fa *FAClient) GetProtectionGroupSnapshot(id string) (*ProtectionGroupSnapshot, error) {
+func (fa *FlashClient) GetProtectionGroupSnapshot(id string) (*ProtectionGroupSnapshot, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -100,7 +100,7 @@ func (fa *FAClient) GetProtectionGroupSnapshot(id string) (*ProtectionGroupSnaps
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) GetProtectionGroupSnapshotByName(name string) (*ProtectionGroupSnapshot, error) {
+func (fa *FlashClient) GetProtectionGroupSnapshotByName(name string) (*ProtectionGroupSnapshot, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -125,7 +125,7 @@ func (fa *FAClient) GetProtectionGroupSnapshotByName(name string) (*ProtectionGr
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) GetProtectionGroupSnapshotsForSource(pgId string) ([]ProtectionGroupSnapshot, error) {
+func (fa *FlashClient) GetProtectionGroupSnapshotsForSource(pgId string) ([]ProtectionGroupSnapshot, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -146,7 +146,7 @@ func (fa *FAClient) GetProtectionGroupSnapshotsForSource(pgId string) ([]Protect
 	return result.Items, nil
 }
 
-func (fa *FAClient) CreateProtectionGroupSnapshot(pgId string, body ProtectionGroupSnapshotPostBody) (*ProtectionGroupSnapshot, error) {
+func (fa *FlashClient) CreateProtectionGroupSnapshot(pgId string, body ProtectionGroupSnapshotPostBody) (*ProtectionGroupSnapshot, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -172,7 +172,7 @@ func (fa *FAClient) CreateProtectionGroupSnapshot(pgId string, body ProtectionGr
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) UpdateProtectionGroupSnapshot(snapId string, body ProtectionGroupSnapshotPatchBody) (*ProtectionGroupSnapshot, error) {
+func (fa *FlashClient) UpdateProtectionGroupSnapshot(snapId string, body ProtectionGroupSnapshotPatchBody) (*ProtectionGroupSnapshot, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -198,7 +198,7 @@ func (fa *FAClient) UpdateProtectionGroupSnapshot(snapId string, body Protection
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) DestroyProtectionGroupSnapshot(snapId string) error {
+func (fa *FlashClient) DestroyProtectionGroupSnapshot(snapId string) error {
 	_, err := fa.UpdateProtectionGroupSnapshot(snapId, ProtectionGroupSnapshotPatchBody{Destroyed: toPtr(true)})
 	if err != nil {
 		return fmt.Errorf("failed to destroy protection group snapshot: %v", err)
@@ -207,7 +207,7 @@ func (fa *FAClient) DestroyProtectionGroupSnapshot(snapId string) error {
 	return nil
 }
 
-func (fa *FAClient) EradicateProtectionGroupSnapshot(snapId string) error {
+func (fa *FlashClient) EradicateProtectionGroupSnapshot(snapId string) error {
 	err := fa.RefreshSession()
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %v", err)
