@@ -240,7 +240,7 @@ func GetEmptyHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		data := flashclient.NewResults[any]([]any{})
+		data := flashclient.NewResults([]any{})
 		json.NewEncoder(w).Encode(data)
 	}
 }

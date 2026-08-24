@@ -138,12 +138,10 @@ func (fa *FlashClient) GetHost(name string) (*Host, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
+	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+		return nil, fmt.Errorf("host with name %s not found: %w", name, ErrNotFound)
 	} else if res.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("failed to get host %s, got status code %d", name, res.StatusCode())
-	}
-
-	if len(result.Items) == 0 {
-		return nil, fmt.Errorf("host %s not found", name)
+		return nil, fmt.Errorf("failed to get hosts, got status code %d", res.StatusCode())
 	}
 
 	return &result.Items[0], nil

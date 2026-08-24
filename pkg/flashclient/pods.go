@@ -81,11 +81,10 @@ func (fa *FlashClient) GetPod(id string) (*Pod, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
+	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+		return nil, fmt.Errorf("pod with ID %s not found: %w", id, ErrNotFound)
 	} else if res.StatusCode() != http.StatusOK {
 		return nil, fmt.Errorf("failed to get pod with ID %s, got status code %d", id, res.StatusCode())
-	}
-	if len(result.Items) == 0 {
-		return nil, fmt.Errorf("pod with ID %s not found", id)
 	}
 
 	return &result.Items[0], nil
@@ -105,11 +104,10 @@ func (fa *FlashClient) GetPodByName(name string) (*Pod, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
+	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+		return nil, fmt.Errorf("pod with name %s not found: %w", name, ErrNotFound)
 	} else if res.StatusCode() != http.StatusOK {
 		return nil, fmt.Errorf("failed to get pod with name %s, got status code %d", name, res.StatusCode())
-	}
-	if len(result.Items) == 0 {
-		return nil, fmt.Errorf("pod with name %s not found", name)
 	}
 
 	return &result.Items[0], nil

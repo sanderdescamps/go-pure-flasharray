@@ -181,11 +181,10 @@ func (fa *FlashClient) GetProtectionGroup(id string) (*ProtectionGroup, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
+	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+		return nil, fmt.Errorf("protection group with id %s not found: %w", id, ErrNotFound)
 	} else if res.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("failed to get protection group by id, got status code %d", res.StatusCode())
-	}
-	if len(result.Items) == 0 {
-		return nil, fmt.Errorf("protection group with ID %s not found", id)
+		return nil, fmt.Errorf("failed to get protection groups, got status code %d", res.StatusCode())
 	}
 
 	return &result.Items[0], nil
@@ -205,11 +204,10 @@ func (fa *FlashClient) GetProtectionGroupByName(name string) (*ProtectionGroup, 
 		Get(uri)
 	if err != nil {
 		return nil, err
+	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+		return nil, fmt.Errorf("protection group with name %s not found: %w", name, ErrNotFound)
 	} else if res.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("failed to get protection group by name, got status code %d", res.StatusCode())
-	}
-	if len(result.Items) == 0 {
-		return nil, fmt.Errorf("protection group with name %s not found", name)
+		return nil, fmt.Errorf("failed to get protection groups, got status code %d", res.StatusCode())
 	}
 
 	return &result.Items[0], nil

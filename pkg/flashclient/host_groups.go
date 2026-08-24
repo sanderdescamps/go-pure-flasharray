@@ -78,12 +78,10 @@ func (fa *FlashClient) GetHostGroup(name string) (*HostGroup, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
+	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+		return nil, fmt.Errorf("host group with name %s not found: %w", name, ErrNotFound)
 	} else if res.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("failed to get host group %s, got status code %d", name, res.StatusCode())
-	}
-
-	if len(result.Items) == 0 {
-		return nil, fmt.Errorf("host group %s not found", name)
+		return nil, fmt.Errorf("failed to get host groups, got status code %d", res.StatusCode())
 	}
 
 	return &result.Items[0], nil

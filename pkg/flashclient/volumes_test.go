@@ -169,7 +169,7 @@ func TestVolumes(t *testing.T) {
 		}
 	})
 
-	t.Run("volume_move_in_and_out_volume_group", func(t *testing.T) {
+	t.Run("volume_with_volume_group", func(t *testing.T) {
 		name := NewRandomName("volume", 8)
 		volume, err := client.CreateVolume(name, flashclient.VolumePost{Provisioned: 1048576})
 		if err != nil {

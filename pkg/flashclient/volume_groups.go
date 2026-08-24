@@ -70,6 +70,8 @@ func (fa *FlashClient) GetVolumeGroup(id string) (*VolumeGroup, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
+	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+		return nil, fmt.Errorf("volume group with ID %s not found: %w", id, ErrNotFound)
 	} else if res.StatusCode() != http.StatusOK {
 		return nil, fmt.Errorf("failed to get volume groups, got status code %d", res.StatusCode())
 	}
@@ -90,12 +92,12 @@ func (fa *FlashClient) GetVolumeGroupByName(name string) (*VolumeGroup, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
+	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+		return nil, fmt.Errorf("volume group with name %s not found: %w", name, ErrNotFound)
 	} else if res.StatusCode() != http.StatusOK {
 		return nil, fmt.Errorf("failed to get volume groups, got status code %d", res.StatusCode())
 	}
-	if len(result.Items) == 0 {
-		return nil, fmt.Errorf("volume group with name %s not found", name)
-	}
+
 	return &result.Items[0], nil
 }
 

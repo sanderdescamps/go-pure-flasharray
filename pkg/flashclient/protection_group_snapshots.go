@@ -89,12 +89,10 @@ func (fa *FlashClient) GetProtectionGroupSnapshot(id string) (*ProtectionGroupSn
 		Get(uri)
 	if err != nil {
 		return nil, err
+	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+		return nil, fmt.Errorf("protection group snapshot with ID %s not found: %w", id, ErrNotFound)
 	} else if res.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("failed to get protection group snapshot, got status code %d", res.StatusCode())
-	}
-
-	if len(result.Items) == 0 {
-		return nil, fmt.Errorf("protection group snapshot %s not found", id)
+		return nil, fmt.Errorf("failed to get protection group snapshot with ID %s, got status code %d", id, res.StatusCode())
 	}
 
 	return &result.Items[0], nil
@@ -114,12 +112,10 @@ func (fa *FlashClient) GetProtectionGroupSnapshotByName(name string) (*Protectio
 		Get(uri)
 	if err != nil {
 		return nil, err
+	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+		return nil, fmt.Errorf("protection group snapshot with name %s not found: %w", name, ErrNotFound)
 	} else if res.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("failed to get protection group snapshot, got status code %d", res.StatusCode())
-	}
-
-	if len(result.Items) == 0 {
-		return nil, fmt.Errorf("protection group snapshot %s not found", name)
+		return nil, fmt.Errorf("failed to get protection group snapshot with name %s, got status code %d", name, res.StatusCode())
 	}
 
 	return &result.Items[0], nil

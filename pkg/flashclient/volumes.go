@@ -86,7 +86,7 @@ type VolumePost struct {
 	AddToPromotionGroups []ProtectionGroupShort `json:"add_to_promotion_group"`
 }
 
-func (fa *FAClient) GetVolumes() ([]Volume, error) {
+func (fa *FlashClient) GetVolumes() ([]Volume, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -106,7 +106,7 @@ func (fa *FAClient) GetVolumes() ([]Volume, error) {
 	return result.Items, nil
 }
 
-func (fa *FAClient) GetVolume(id string) (*Volume, error) {
+func (fa *FlashClient) GetVolume(id string) (*Volume, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -130,7 +130,7 @@ func (fa *FAClient) GetVolume(id string) (*Volume, error) {
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) GetVolumeByName(name string) (*Volume, error) {
+func (fa *FlashClient) GetVolumeByName(name string) (*Volume, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -144,17 +144,16 @@ func (fa *FAClient) GetVolumeByName(name string) (*Volume, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
+	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+		return nil, fmt.Errorf("volume with name %s not found: %w", name, ErrNotFound)
 	} else if res.StatusCode() != http.StatusOK {
 		return nil, fmt.Errorf("failed to get volumes, got status code %d", res.StatusCode())
 	}
 
-	if len(result.Items) == 0 {
-		return nil, fmt.Errorf("volume with name %s not found", name)
-	}
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) UpdateVolume(id string, volumePatch VolumePatch) (*Volume, error) {
+func (fa *FlashClient) UpdateVolume(id string, volumePatch VolumePatch) (*Volume, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -183,7 +182,7 @@ func (fa *FAClient) UpdateVolume(id string, volumePatch VolumePatch) (*Volume, e
 //
 // To add the volume to a volume group, use "{volume-group}/{volume}" as the name, where {volume-group} is the name of
 // the volume group and {volume} the name of the new volume. Make sure the volume group already exists before creating the volume.
-func (fa *FAClient) CreateVolume(name string, volumePost VolumePost) (*Volume, error) {
+func (fa *FlashClient) CreateVolume(name string, volumePost VolumePost) (*Volume, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -208,7 +207,7 @@ func (fa *FAClient) CreateVolume(name string, volumePost VolumePost) (*Volume, e
 	return &result.Items[0], nil
 }
 
-func (fa *FAClient) EradicateVolume(id string) error {
+func (fa *FlashClient) EradicateVolume(id string) error {
 	err := fa.RefreshSession()
 	if err != nil {
 		return fmt.Errorf("failed to refresh session: %v", err)
@@ -227,7 +226,7 @@ func (fa *FAClient) EradicateVolume(id string) error {
 	return nil
 }
 
-func (fa *FAClient) DestroyVolume(id string) error {
+func (fa *FlashClient) DestroyVolume(id string) error {
 	_, err := fa.UpdateVolume(id, VolumePatch{
 		Destroyed: new(true),
 	})

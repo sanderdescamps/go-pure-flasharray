@@ -90,22 +90,22 @@ func (array *Array) GetVolume(id string) (*flashclient.Volume, error) {
 			return array.Volumes[i], nil
 		}
 	}
-	return nil, fmt.Errorf("volume with ID %s not found", id)
+	return nil, fmt.Errorf("volume with ID %s not found: %w", id, ErrNotFound)
 }
 
-func (array *Array) GetVolumeByName(name string) (flashclient.Volume, error) {
+func (array *Array) GetVolumeByName(name string) (*flashclient.Volume, error) {
 	for i := range array.Volumes {
 		if array.Volumes[i].Name == name {
-			return *array.Volumes[i], nil
+			return array.Volumes[i], nil
 		}
 	}
-	return flashclient.Volume{}, fmt.Errorf("volume with name %s not found", name)
+	return nil, fmt.Errorf("volume with name %s not found: %w", name, ErrNotFound)
 }
 
-func (array *Array) GetVolumes() []flashclient.Volume {
-	result := make([]flashclient.Volume, 0, len(array.Volumes))
+func (array *Array) GetVolumes() []*flashclient.Volume {
+	result := make([]*flashclient.Volume, 0, len(array.Volumes))
 	for _, volume := range array.Volumes {
-		result = append(result, *volume)
+		result = append(result, volume)
 	}
 	return result
 	// return slices.Collect(maps.Values(array.Volumes)) --- IGNORE ---
@@ -114,10 +114,10 @@ func (array *Array) GetVolumes() []flashclient.Volume {
 // splitVolumeName splits a volume name into its volume group and volume name components.
 // If the volume name does not contain a volume group, the first return value will be an empty string.
 func splitVolumeName(name string) (string, string) {
-	vgroupRegex := regexp.MustCompile(`^([^/]+)/([^/]+)$`)
+	vgroupRegex := regexp.MustCompile(`^(([^\/\s]+)\/)?([^\/\s]+)$`)
 	if vgroupRegex.MatchString(name) {
 		subMatches := vgroupRegex.FindStringSubmatch(name)
-		return subMatches[1], subMatches[2]
+		return subMatches[2], subMatches[3]
 	}
 	return "", name
 }
@@ -130,8 +130,8 @@ func (array *Array) AddVolume(volume flashclient.Volume) (*flashclient.Volume, e
 		volume.Id = uuid.New().String()
 	}
 
-	_, volumeGroupName := splitVolumeName(volume.Name)
-	if volumeGroupName != volume.Name {
+	volumeGroupName, _ := splitVolumeName(volume.Name)
+	if volumeGroupName != "" {
 		volumeGroup, err := array.GetVolumeGroupByName(volumeGroupName)
 		if errors.Is(err, ErrNotFound) {
 			return nil, fmt.Errorf("volume group with name %s does not exist: %w", volumeGroupName, ErrNotFound)

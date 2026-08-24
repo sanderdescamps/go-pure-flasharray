@@ -23,7 +23,7 @@ func InitVolumeRouter(r *mux.Router, array *fakearray.Array, logger *slog.Logger
 
 func GetVolumesHandler(array *fakearray.Array, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		volumes := []flashclient.Volume{}
+		volumes := []*flashclient.Volume{}
 		if ids := r.URL.Query().Get("ids"); ids != "" {
 			for _, id := range splitQueryParam(ids) {
 				volume, err := array.GetVolume(id)
@@ -33,7 +33,7 @@ func GetVolumesHandler(array *fakearray.Array, logger *slog.Logger) http.Handler
 					return
 				}
 				logger.DebugContext(r.Context(), "Found volume by ID", "id", id, "name", volume.Name)
-				volumes = append(volumes, *volume)
+				volumes = append(volumes, volume)
 			}
 		} else if names := r.URL.Query().Get("names"); names != "" {
 			for _, name := range splitQueryParam(names) {
@@ -83,7 +83,7 @@ func PatchVolumeHandler(array *fakearray.Array, logger *slog.Logger) http.Handle
 					return
 				}
 				logger.DebugContext(r.Context(), "Found volume by name", "name", name, "id", volume.Id)
-				volumes = append(volumes, volume)
+				volumes = append(volumes, *volume)
 			}
 		} else {
 			httpJsonError(w, "Missing 'ids' query parameter or 'names' query parameter", http.StatusBadRequest)
