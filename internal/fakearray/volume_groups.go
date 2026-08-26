@@ -114,14 +114,14 @@ func (array *Array) EradicateVolumeGroup(id string) error {
 	return fmt.Errorf("volume group with ID %s not found", id)
 }
 
-func (array *Array) GetVolumeGroupMembers(volumeGroupNames []string, volumeNames []string) ([]flashclient.VolumeGroupMember, error) {
+func (array *Array) GetVolumeGroupMembers(volumeGroupIds []string, volumeIds []string) ([]flashclient.VolumeGroupMember, error) {
 	members := []flashclient.VolumeGroupMember{}
 	for _, volume := range array.Volumes {
 		if volume.Destroyed {
 			continue
 		}
-		if len(volumeNames) < 1 || slices.Contains(volumeNames, volume.Name) {
-			if len(volumeGroupNames) < 1 || slices.Contains(volumeGroupNames, volume.VolumeGroup.Name) {
+		if len(volumeIds) < 1 || slices.Contains(volumeIds, volume.Name) {
+			if len(volumeGroupIds) < 1 || slices.Contains(volumeGroupIds, volume.VolumeGroup.Id) {
 				members = append(members, flashclient.VolumeGroupMember{
 					Group:  *volume.VolumeGroup,
 					Member: volume.VolumeShort,

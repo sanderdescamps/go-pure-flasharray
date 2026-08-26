@@ -1,6 +1,7 @@
 package flashclient_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
@@ -108,5 +109,74 @@ func TestVolumeGroups(t *testing.T) {
 			t.Fatalf("Expected error when getting non-existent volume group by name, got nil")
 		}
 		t.Logf("Got expected error for non-existent volume group name: %v", err)
+	})
+
+	t.Run("volume_group_member_add_remove", func(t *testing.T) {
+		vGroupName := NewRandomName("volume_group", 8)
+		volumeGroup, err := client.CreateVolumeGroup(vGroupName, flashclient.VolumeGroupPost{})
+		if err != nil {
+			t.Fatalf("Failed to create volume group: %v", err)
+		}
+
+		//create volume 1 within the volume group
+		volumeName1 := fmt.Sprintf("%s/%s", volumeGroup.Name, NewRandomName("volume_1", 8))
+		volume1, err := client.CreateVolume(volumeName1, flashclient.VolumePost{Provisioned: 1048576})
+		if err != nil {
+			t.Fatalf("Failed to create volume: %v", err)
+		}
+
+		//create volume 2 within the volume group
+		volumeName2 := fmt.Sprintf("%s/%s", volumeGroup.Name, NewRandomName("volume_2", 8))
+		volume2, err := client.CreateVolume(volumeName2, flashclient.VolumePost{Provisioned: 1048576})
+		if err != nil {
+			t.Fatalf("Failed to create volume: %v", err)
+		}
+
+		err = client.DestroyVolume(volume1.Id)
+		if err != nil {
+			t.Fatalf("Failed to destroy volume 1: %v", err)
+		}
+
+		members, err := client.GetVolumeGroupMembers(volumeGroup.Id)
+		if err != nil {
+			t.Fatalf("Failed to get volume group members: %v", err)
+		}
+
+		foundVolume2 := false
+		for _, member := range members {
+			if member.Member.Id == volume1.Id {
+				t.Fatalf("Expected volume 1 to be removed from volume group, but it is still a member")
+			}
+			if member.Member.Id == volume2.Id {
+				foundVolume2 = true
+			}
+		}
+		if !foundVolume2 {
+			t.Fatalf("Expected volume 2 to be a member of the volume group, but it is not found")
+		}
+
+		//cleanup
+		err = client.DestroyVolume(volume2.Id)
+		if err != nil {
+			t.Fatalf("Failed to destroy volume 2: %v", err)
+		}
+		err = client.DestroyVolumeGroup(volumeGroup.Id)
+		if err != nil {
+			t.Fatalf("Failed to destroy volume group: %v", err)
+		}
+
+		err = client.EradicateVolume(volume1.Id)
+		if err != nil {
+			t.Fatalf("Failed to eradicate volume 1: %v", err)
+		}
+		err = client.EradicateVolume(volume2.Id)
+		if err != nil {
+			t.Fatalf("Failed to eradicate volume 2: %v", err)
+		}
+		err = client.EradicateVolumeGroup(volumeGroup.Id)
+		if err != nil {
+			t.Fatalf("Failed to eradicate volume group: %v", err)
+		}
+
 	})
 }
