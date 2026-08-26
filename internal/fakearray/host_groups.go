@@ -63,6 +63,7 @@ func (array *Array) DeleteHostGroup(name string) error {
 	for i, hg := range array.HostGroups {
 		if hg.Name == name {
 			array.HostGroups = append(array.HostGroups[:i], array.HostGroups[i+1:]...)
+			_ = array.removeHostGroupFromAnyProtectionGroup(name)
 			return nil
 		}
 	}

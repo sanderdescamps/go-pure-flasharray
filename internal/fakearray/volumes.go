@@ -201,6 +201,7 @@ func (array *Array) EradicateVolume(id string) error {
 	for i := range array.Volumes {
 		if array.Volumes[i].Id == id {
 			array.Volumes = append(array.Volumes[:i], array.Volumes[i+1:]...)
+			_ = array.removeVolumeFromAnyProtectionGroup(id)
 			return nil
 		}
 	}

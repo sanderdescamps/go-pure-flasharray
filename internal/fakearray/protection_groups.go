@@ -394,3 +394,33 @@ func (array *Array) RemoveProtectionGroupVolumeMember(pgId string, volumeId stri
 	}
 	return fmt.Errorf("volume %s is not a member of protection group %s: %w", volumeId, pgId, ErrNotFound)
 }
+
+func (array *Array) removeVolumeFromAnyProtectionGroup(volumeId string) error {
+	for i, member := range array.ProtectionGroupsVolumeMembers {
+		if member.Member.Id == volumeId {
+			array.ProtectionGroupsVolumeMembers = append(array.ProtectionGroupsVolumeMembers[:i], array.ProtectionGroupsVolumeMembers[i+1:]...)
+			return nil
+		}
+	}
+	return fmt.Errorf("volume %s is not a member of any protection group: %w", volumeId, ErrNotFound)
+}
+
+func (array *Array) removeHostFromAnyProtectionGroup(hostName string) error {
+	for i, member := range array.ProtectionGroupsHostMembers {
+		if member.Member.Name == hostName {
+			array.ProtectionGroupsHostMembers = append(array.ProtectionGroupsHostMembers[:i], array.ProtectionGroupsHostMembers[i+1:]...)
+			return nil
+		}
+	}
+	return fmt.Errorf("host %s is not a member of any protection group: %w", hostName, ErrNotFound)
+}
+
+func (array *Array) removeHostGroupFromAnyProtectionGroup(hostGroupName string) error {
+	for i, member := range array.ProtectionGroupsHostGroupMembers {
+		if member.Member.Name == hostGroupName {
+			array.ProtectionGroupsHostGroupMembers = append(array.ProtectionGroupsHostGroupMembers[:i], array.ProtectionGroupsHostGroupMembers[i+1:]...)
+			return nil
+		}
+	}
+	return fmt.Errorf("host group %s is not a member of any protection group: %w", hostGroupName, ErrNotFound)
+}

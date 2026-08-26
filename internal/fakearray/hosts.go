@@ -147,6 +147,7 @@ func (array *Array) DeleteHost(name string) error {
 	for i, host := range array.Hosts {
 		if host.Name == name {
 			array.Hosts = append(array.Hosts[:i], array.Hosts[i+1:]...)
+			_ = array.removeHostFromAnyProtectionGroup(name)
 			return nil
 		}
 	}
