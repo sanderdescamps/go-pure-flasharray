@@ -117,6 +117,9 @@ func (array *Array) EradicateVolumeGroup(id string) error {
 func (array *Array) GetVolumeGroupMembers(volumeGroupNames []string, volumeNames []string) ([]flashclient.VolumeGroupMember, error) {
 	members := []flashclient.VolumeGroupMember{}
 	for _, volume := range array.Volumes {
+		if volume.Destroyed {
+			continue
+		}
 		if len(volumeNames) < 1 || slices.Contains(volumeNames, volume.Name) {
 			if len(volumeGroupNames) < 1 || slices.Contains(volumeGroupNames, volume.VolumeGroup.Name) {
 				members = append(members, flashclient.VolumeGroupMember{
