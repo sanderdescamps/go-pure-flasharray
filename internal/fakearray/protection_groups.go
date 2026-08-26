@@ -170,6 +170,13 @@ func (array *Array) GetProtectionGroupHostMembers(pgIds []string, memberNames []
 	hostMembers := []flashclient.ProtectionGroupHostMember{}
 	for _, member := range array.ProtectionGroupsHostMembers {
 		if (len(pgIds) == 0 || slices.Contains(pgIds, member.Group.Id)) && (len(memberNames) == 0 || slices.Contains(memberNames, member.Member.Name)) {
+			host, err := array.GetHost(member.Member.Name)
+			if err != nil {
+				return nil, fmt.Errorf("failed to get host: %w", err)
+			} else if host.Destroyed {
+				continue
+			}
+
 			hostMembers = append(hostMembers, *member)
 		}
 	}
@@ -183,6 +190,13 @@ func (array *Array) GetProtectionGroupHostGroupMembers(pgIds []string, memberNam
 	hostGroupMembers := []flashclient.ProtectionGroupHostGroupMember{}
 	for _, member := range array.ProtectionGroupsHostGroupMembers {
 		if (len(pgIds) == 0 || slices.Contains(pgIds, member.Group.Id)) && (len(memberNames) == 0 || slices.Contains(memberNames, member.Member.Name)) {
+			hostGroup, err := array.GetHostGroup(member.Member.Name)
+			if err != nil {
+				return nil, fmt.Errorf("failed to get host group: %w", err)
+			} else if hostGroup.Destroyed {
+				continue
+			}
+
 			hostGroupMembers = append(hostGroupMembers, *member)
 		}
 	}
@@ -196,6 +210,13 @@ func (array *Array) GetProtectionGroupVolumeMembers(pgIds []string, memberIds []
 	volumeMembers := []flashclient.ProtectionGroupVolumeMember{}
 	for _, member := range array.ProtectionGroupsVolumeMembers {
 		if (len(pgIds) == 0 || slices.Contains(pgIds, member.Group.Id)) && (len(memberIds) == 0 || slices.Contains(memberIds, member.Member.Id)) {
+			volume, err := array.GetVolume(member.Member.Id)
+			if err != nil {
+				return nil, fmt.Errorf("failed to get volume: %w", err)
+			} else if volume.Destroyed {
+				continue
+			}
+
 			volumeMembers = append(volumeMembers, *member)
 		}
 	}
