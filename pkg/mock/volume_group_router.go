@@ -17,7 +17,7 @@ func InitVolumeGroupRouter(r *mux.Router, array *fakearray.Array, logger *slog.L
 	r.Methods("POST").Path("/api/{api_version}/volume-groups").Handler(PostVolumeGroupHandler(array, logger))
 	r.Methods("PATCH").Path("/api/{api_version}/volume-groups").Handler(PatchVolumeGroupHandler(array, logger))
 	r.Methods("DELETE").Path("/api/{api_version}/volume-groups").Handler(DeleteVolumeGroupHandler(array, logger))
-	r.Methods("GET").Path("/api/{api_version}/volume-groups/volume").Handler(GetVolumeGroupMembersHandler(array, logger))
+	r.Methods("GET").Path("/api/{api_version}/volume-groups/volumes").Handler(GetVolumeGroupMembersHandler(array, logger))
 }
 
 func GetVolumeGroupsHandler(array *fakearray.Array, logger *slog.Logger) http.HandlerFunc {
