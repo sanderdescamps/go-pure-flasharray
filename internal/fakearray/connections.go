@@ -1,6 +1,7 @@
 package fakearray
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
@@ -97,7 +98,7 @@ func (array *Array) GetConnectionsWithFilter(filter ...func(*flashclient.Connect
 	return filteredConnections
 }
 
-func (array *Array) CreateConnection(hostName string, volumeId string, post flashclient.ConnectionPostBody) (*flashclient.Connection, error) {
+func (array *Array) CreateHostConnection(hostName string, volumeId string, post flashclient.ConnectionPostBody) (*flashclient.Connection, error) {
 	host, err := array.GetHost(hostName)
 	if err != nil {
 		return nil, err
@@ -108,6 +109,11 @@ func (array *Array) CreateConnection(hostName string, volumeId string, post flas
 		return nil, err
 	}
 
+	//check if connection already exist for this host
+	if conns := array.GetConnectionsWithFilter(ConnectionsWithHostNames(hostName)); len(conns) > 0 {
+		return nil, fmt.Errorf("connections already exist for this host %s", hostName)
+	}
+
 	var lun *int64 = nil
 	if post.Lun != nil {
 		lun = post.Lun
@@ -116,9 +122,8 @@ func (array *Array) CreateConnection(hostName string, volumeId string, post flas
 	}
 
 	connection := flashclient.Connection{
-		Host:      host.HostShort,
-		Volume:    volume.VolumeShort,
-		HostGroup: host.HostGroup,
+		Host:   host.HostShort,
+		Volume: volume.VolumeShort,
 		Lun: func() *int64 {
 			if lun == nil {
 				return nil
@@ -135,12 +140,81 @@ func (array *Array) CreateConnection(hostName string, volumeId string, post flas
 	return array.AddConnection(connection)
 }
 
-func (array *Array) DeleteConnection(hostName string, volumeId string) error {
+func (array *Array) CreateHostGroupConnection(hostGroupName string, volumeId string, post flashclient.ConnectionPostBody) ([]*flashclient.Connection, error) {
+	volume, err := array.GetVolume(volumeId)
+	if err != nil {
+		return nil, err
+	}
+
+	hostGroupMembers, err := array.GetHostGroupMembers([]string{hostGroupName}, []string{})
+	if err != nil {
+		return nil, err
+	}
+
+	//check if any connections already exist for member of the host group
+	for _, member := range hostGroupMembers {
+		if conns := array.GetConnectionsWithFilter(ConnectionsWithHostNames(member.Member.Name)); len(conns) > 0 {
+			return nil, fmt.Errorf("connections already exist for one or more members of the host group")
+		}
+	}
+
+	connections := []*flashclient.Connection{}
+	for _, member := range hostGroupMembers {
+		host, err := array.GetHost(member.Member.Name)
+		if err != nil {
+			return nil, err
+		}
+
+		var lun *int64 = nil
+		if post.Lun != nil {
+			lun = post.Lun
+		} else if len(host.IQNs) > 0 && host.IQNs[0] != "" {
+			lun = array.nextAvailableLun(member.Member.Name)
+		}
+
+		connection := flashclient.Connection{
+			Host:      host.HostShort,
+			HostGroup: host.HostGroup,
+			Volume:    volume.VolumeShort,
+			Lun: func() *int64 {
+				if lun == nil {
+					return nil
+				}
+				v := int64(*lun)
+				return &v
+			}(),
+		}
+
+		if post.ProtocolEndpoint != nil {
+			connection.ProtocolEndpoint = *post.ProtocolEndpoint
+		}
+
+		connections = append(connections, &connection)
+	}
+
+	return connections, nil
+}
+
+func (array *Array) DeleteHostConnection(hostName string, volumeId string) error {
 	for i, connection := range array.Connections {
 		if connection.Host.Name == hostName && connection.Volume.Id == volumeId {
 			array.Connections = append(array.Connections[:i], array.Connections[i+1:]...)
 			return nil
 		}
+	}
+	return ErrNotFound
+}
+
+func (array *Array) DeleteHostGroupConnection(hostGroupName string, volumeId string) error {
+	found := false
+	for i, connection := range array.Connections {
+		if connection.HostGroup.Name == hostGroupName && connection.Volume.Id == volumeId {
+			array.Connections = append(array.Connections[:i], array.Connections[i+1:]...)
+			found = true
+		}
+	}
+	if found {
+		return nil
 	}
 	return ErrNotFound
 }

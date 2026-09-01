@@ -95,23 +95,6 @@ func PostConnectionsHandler(array *fakearray.Array, logger *slog.Logger) http.Ha
 		slices.Sort(volumeIds)
 		volumeIds = slices.Compact(volumeIds)
 
-		if len(hostGroupNames) > 0 {
-			for _, hostGroupName := range hostGroupNames {
-				hostGroupMembers, err := array.GetHostGroupMembers([]string{hostGroupName}, nil)
-				if err != nil {
-					logger.ErrorContext(r.Context(), "Failed to get host group members", "name", hostGroupName, "error", err)
-					httpJsonError(w, fmt.Sprintf("Failed to get members of host group %s: %v", hostGroupName, err), http.StatusInternalServerError)
-					return
-				}
-				for _, member := range hostGroupMembers {
-					hostNames = append(hostNames, member.Member.Name)
-				}
-				logger.DebugContext(r.Context(), "Resolved host group to host names", "group", hostGroupName, "count", len(hostGroupMembers))
-			}
-		}
-		slices.Sort(hostNames)
-		hostNames = slices.Compact(hostNames)
-
 		var postBody flashclient.ConnectionPostBody
 		err := json.NewDecoder(r.Body).Decode(&postBody)
 		if err != nil {
@@ -120,18 +103,34 @@ func PostConnectionsHandler(array *fakearray.Array, logger *slog.Logger) http.Ha
 		}
 
 		connections := []*flashclient.Connection{}
-		for _, hostName := range hostNames {
-			for _, volumeId := range volumeIds {
-				connection, err := array.CreateConnection(hostName, volumeId, postBody)
-				if err != nil {
-					logger.ErrorContext(r.Context(), "Failed to create connection", "host", hostName, "volume_id", volumeId, "error", err)
-					httpJsonError(w, fmt.Sprintf("Failed to create connection: %v", err), http.StatusInternalServerError)
-					return
+		if len(hostGroupNames) > 0 {
+			for _, hostGroupName := range hostGroupNames {
+				for _, volumeId := range volumeIds {
+					newConnections, err := array.CreateHostGroupConnection(hostGroupName, volumeId, postBody)
+					if err != nil {
+						logger.ErrorContext(r.Context(), "Failed to create connection", "host_group", hostGroupName, "volume_id", volumeId, "error", err)
+						httpJsonError(w, fmt.Sprintf("Failed to create connection: %v", err), http.StatusInternalServerError)
+						return
+					}
+					logger.DebugContext(r.Context(), "Created connection", "host_group", hostGroupName, "volume_id", volumeId)
+					connections = append(connections, newConnections...)
 				}
-				logger.DebugContext(r.Context(), "Created connection", "host", hostName, "volume_id", volumeId)
-				connections = append(connections, connection)
+			}
+		} else {
+			for _, hostName := range hostNames {
+				for _, volumeId := range volumeIds {
+					connection, err := array.CreateHostConnection(hostName, volumeId, postBody)
+					if err != nil {
+						logger.ErrorContext(r.Context(), "Failed to create connection", "host", hostName, "volume_id", volumeId, "error", err)
+						httpJsonError(w, fmt.Sprintf("Failed to create connection: %v", err), http.StatusInternalServerError)
+						return
+					}
+					logger.DebugContext(r.Context(), "Created connection", "host", hostName, "volume_id", volumeId)
+					connections = append(connections, connection)
+				}
 			}
 		}
+
 		w.Header().Set("Content-Type", "application/json")
 		result := flashclient.NewResults(connections)
 		json.NewEncoder(w).Encode(result)
@@ -178,33 +177,37 @@ func DeleteConnectionsHandler(array *fakearray.Array, logger *slog.Logger) http.
 
 		if len(hostGroupNames) > 0 {
 			for _, hostGroupName := range hostGroupNames {
-				hostGroupMembers, err := array.GetHostGroupMembers([]string{hostGroupName}, nil)
-				if err != nil {
-					logger.ErrorContext(r.Context(), "Failed to get host group members", "name", hostGroupName, "error", err)
-					httpJsonError(w, fmt.Sprintf("Failed to get members of host group %s: %v", hostGroupName, err), http.StatusInternalServerError)
-					return
-				}
-				for _, member := range hostGroupMembers {
-					hostNames = append(hostNames, member.Member.Name)
-				}
-				logger.DebugContext(r.Context(), "Resolved host group to host names", "group", hostGroupName, "count", len(hostGroupMembers))
-			}
-		}
-
-		for _, hostName := range hostNames {
-			for _, volumeId := range volumeIds {
-				err := array.DeleteConnection(hostName, volumeId)
-				if err != nil {
-					if err == fakearray.ErrNotFound {
-						logger.WarnContext(r.Context(), "Connection not found during deletion", "host", hostName, "volume_id", volumeId)
-						httpJsonError(w, fmt.Sprintf("Connection not found for host %s and volume %s", hostName, volumeId), http.StatusNotFound)
-					} else {
-						logger.ErrorContext(r.Context(), "Failed to delete connection", "host", hostName, "volume_id", volumeId, "error", err)
-						httpJsonError(w, fmt.Sprintf("Failed to delete connection: %v", err), http.StatusInternalServerError)
+				for _, volumeId := range volumeIds {
+					err := array.DeleteHostGroupConnection(hostGroupName, volumeId)
+					if err != nil {
+						if err == fakearray.ErrNotFound {
+							logger.WarnContext(r.Context(), "Connection not found during deletion", "host_group", hostGroupName, "volume_id", volumeId)
+							httpJsonError(w, fmt.Sprintf("Connection not found for host group %s and volume %s", hostGroupName, volumeId), http.StatusNotFound)
+						} else {
+							logger.ErrorContext(r.Context(), "Failed to delete connection", "host_group", hostGroupName, "volume_id", volumeId, "error", err)
+							httpJsonError(w, fmt.Sprintf("Failed to delete connection: %v", err), http.StatusInternalServerError)
+						}
+						return
 					}
-					return
+					logger.DebugContext(r.Context(), "Deleted connection", "host_group", hostGroupName, "volume_id", volumeId)
 				}
-				logger.DebugContext(r.Context(), "Deleted connection", "host", hostName, "volume_id", volumeId)
+			}
+		} else {
+			for _, hostName := range hostNames {
+				for _, volumeId := range volumeIds {
+					err := array.DeleteHostConnection(hostName, volumeId)
+					if err != nil {
+						if err == fakearray.ErrNotFound {
+							logger.WarnContext(r.Context(), "Connection not found during deletion", "host", hostName, "volume_id", volumeId)
+							httpJsonError(w, fmt.Sprintf("Connection not found for host %s and volume %s", hostName, volumeId), http.StatusNotFound)
+						} else {
+							logger.ErrorContext(r.Context(), "Failed to delete connection", "host", hostName, "volume_id", volumeId, "error", err)
+							httpJsonError(w, fmt.Sprintf("Failed to delete connection: %v", err), http.StatusInternalServerError)
+						}
+						return
+					}
+					logger.DebugContext(r.Context(), "Deleted connection", "host", hostName, "volume_id", volumeId)
+				}
 			}
 		}
 
