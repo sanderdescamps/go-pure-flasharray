@@ -9,11 +9,9 @@ import (
 // data protection, replication, and retention management.
 type ProtectionGroup struct {
 	ProtectionGroupShort
+	DestroyableReference
 
 	Context Context `json:"context,omitempty"`
-
-	// Destroyed indicates if the protection group has been destroyed.
-	Destroyed bool `json:"destroyed,omitempty"`
 
 	// EradicationConfig contains the eradication settings for the protection group.
 	EradicationConfig *ProtectionGroupEradicationConfig `json:"eradication_config,omitempty"`
@@ -56,11 +54,6 @@ type ProtectionGroup struct {
 
 	// TargetRetention is the retention policy for the target(s) of the protection group.
 	TargetRetention *RetentionPolicy `json:"target_retention,omitempty"`
-
-	// TimeRemaining is the time until the destroyed protection group is permanently
-	// eradicated, measured in milliseconds (read-only).
-	// Before this period elapses, the protection group can be recovered.
-	TimeRemaining *int64 `json:"time_remaining,omitempty"`
 
 	// VolumeCount is the number of volumes in the protection group (read-only).
 	VolumeCount int64 `json:"volume_count,omitempty"`

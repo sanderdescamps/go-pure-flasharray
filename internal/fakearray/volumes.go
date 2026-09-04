@@ -21,7 +21,7 @@ var (
 	ErrAlreadyExists = fmt.Errorf("already exists")
 )
 
-func NewVolumeFromPost(name string, volumePost flashclient.VolumePost) flashclient.Volume {
+func NewVolume(name string, volumePost flashclient.VolumePost) flashclient.Volume {
 	priorityAdjustment := flashclient.NewPriorityAdjustmentDefault()
 	if volumePost.PriorityAdjustment != nil {
 		priorityAdjustment = *volumePost.PriorityAdjustment
@@ -49,16 +49,17 @@ func NewVolumeFromPost(name string, volumePost flashclient.VolumePost) flashclie
 				Name: name,
 			},
 		},
+		DestroyableReference: flashclient.DestroyableReference{
+			Destroyed: destroyed,
+		},
 		ConnectionCount:         0,
 		Created:                 time.Now().UnixMilli(),
-		Destroyed:               destroyed,
 		HostEncryptionKeyStatus: "none",
 		PriorityAdjustment:      priorityAdjustment,
 		Provisioned:             provisioned,
 		QoS:                     qos,
 		Serial:                  NewVolumeSerial(),
 		Space:                   flashclient.Space{},
-		TimeRemaining:           0,
 		Pod:                     nil,
 		Source:                  nil,
 		Subtype:                 "regular",
@@ -102,10 +103,19 @@ func (array *Array) GetVolumeByName(name string) (*flashclient.Volume, error) {
 	return nil, fmt.Errorf("volume with name %s not found: %w", name, ErrNotFound)
 }
 
-func (array *Array) GetVolumes() []*flashclient.Volume {
+func (array *Array) GetVolumes(filters ...Filter[flashclient.Volume]) []*flashclient.Volume {
 	result := make([]*flashclient.Volume, 0, len(array.Volumes))
 	for _, volume := range array.Volumes {
-		result = append(result, volume)
+		include := true
+		for _, filter := range filters {
+			if !filter(volume) {
+				include = false
+				break
+			}
+		}
+		if include {
+			result = append(result, volume)
+		}
 	}
 	return result
 	// return slices.Collect(maps.Values(array.Volumes)) --- IGNORE ---

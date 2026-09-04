@@ -586,7 +586,7 @@ func GetProtectionGroupSnapshotsHandler(array *fakearray.Array, logger *slog.Log
 		expectedResults := len(ids) + len(names) + len(sourceIds) + len(sourceNames)
 		logger.DebugContext(r.Context(), "Getting protection group snapshots", "expected", expectedResults)
 
-		filters := []func(*flashclient.ProtectionGroupSnapshot) bool{}
+		filters := []fakearray.Filter[flashclient.ProtectionGroupSnapshot]{}
 		if len(ids) > 0 {
 			filters = append(filters, fakearray.WithIDs[flashclient.ProtectionGroupSnapshot](ids...))
 		}
@@ -671,7 +671,7 @@ func PatchProtectionGroupSnapshotHandler(array *fakearray.Array, logger *slog.Lo
 		ids := splitQueryParam(r.URL.Query().Get("ids"))
 		names := splitQueryParam(r.URL.Query().Get("names"))
 
-		filters := []func(*flashclient.ProtectionGroupSnapshot) bool{}
+		filters := []fakearray.Filter[flashclient.ProtectionGroupSnapshot]{}
 		if len(ids) > 0 {
 			filters = append(filters, fakearray.WithIDs[flashclient.ProtectionGroupSnapshot](ids...))
 		}

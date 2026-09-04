@@ -7,7 +7,7 @@ import (
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
 )
 
-func NewHostPost(name string, hostPost flashclient.HostPostBody) flashclient.Host {
+func NewHost(name string, hostPost flashclient.HostPostBody) flashclient.Host {
 	newHost := flashclient.Host{
 		HostShort: flashclient.HostShort{
 			NoIdReference: flashclient.NoIdReference{
@@ -43,6 +43,23 @@ func (array *Array) GetHosts() []flashclient.Host {
 	}
 
 	return hosts
+}
+
+func (array *Array) GetHostWithFilter(filter ...Filter[flashclient.Host]) ([]flashclient.Host, error) {
+	hosts := []flashclient.Host{}
+	for _, host := range array.Hosts {
+		matches := true
+		for _, f := range filter {
+			if !f(host) {
+				matches = false
+				break
+			}
+		}
+		if matches {
+			hosts = append(hosts, *host)
+		}
+	}
+	return hosts, nil
 }
 
 func (array *Array) GetHost(name string) (*flashclient.Host, error) {

@@ -24,7 +24,7 @@ func InitMiscRouter(r *mux.Router, array *fakearray.Array, logger *slog.Logger) 
 
 func GetAlertsHandler(array *fakearray.Array, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		filters := []func(*flashclient.Alert) bool{}
+		filters := []fakearray.Filter[flashclient.Alert]{}
 		names := splitQueryParam(r.URL.Query().Get("names"))
 		if len(names) > 0 {
 			filters = append(filters, fakearray.WithNames[flashclient.Alert](names...))
@@ -101,7 +101,7 @@ func GetDrivesHandler(array *fakearray.Array, logger *slog.Logger) http.HandlerF
 func GetHardwareHandler(array *fakearray.Array, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		names := splitQueryParam(r.URL.Query().Get("names"))
-		filters := []func(*flashclient.Hardware) bool{}
+		filters := []fakearray.Filter[flashclient.Hardware]{}
 		if len(names) > 0 {
 			filters = append(filters, fakearray.WithNames[flashclient.Hardware](names...))
 		}

@@ -7,12 +7,18 @@ import (
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
 )
 
-func (array *Array) GetHostGroups() []flashclient.HostGroup {
-	hostGroups := make([]flashclient.HostGroup, len(array.HostGroups))
-	for i, hg := range array.HostGroups {
-		hostGroups[i] = *hg
+func NewHostGroup(name string) *flashclient.HostGroup {
+	return &flashclient.HostGroup{
+		HostGroupShort: flashclient.HostGroupShort{
+			NoIdReference: flashclient.NoIdReference{
+				Name: name,
+			},
+		},
+		HostCount: 0,
+		DestroyableReference: flashclient.DestroyableReference{
+			Destroyed: false,
+		},
 	}
-	return hostGroups
 }
 
 func (array *Array) GetHostGroup(name string) (*flashclient.HostGroup, error) {
@@ -24,16 +30,21 @@ func (array *Array) GetHostGroup(name string) (*flashclient.HostGroup, error) {
 	return nil, fmt.Errorf("host group with name %s not found", name)
 }
 
-func NewHostGroup(name string) *flashclient.HostGroup {
-	return &flashclient.HostGroup{
-		HostGroupShort: flashclient.HostGroupShort{
-			NoIdReference: flashclient.NoIdReference{
-				Name: name,
-			},
-		},
-		HostCount: 0,
-		Destroyed: false,
+func (array *Array) GetHostGroups(filter ...Filter[flashclient.HostGroup]) ([]flashclient.HostGroup, error) {
+	hostGroups := []flashclient.HostGroup{}
+	for _, hg := range array.HostGroups {
+		matches := true
+		for _, f := range filter {
+			if !f(hg) {
+				matches = false
+				break
+			}
+		}
+		if matches {
+			hostGroups = append(hostGroups, *hg)
+		}
 	}
+	return hostGroups, nil
 }
 
 func (array *Array) AddHostGroup(hg flashclient.HostGroup) (*flashclient.HostGroup, error) {

@@ -7,15 +7,13 @@ import (
 
 type ProtectionGroupSnapshot struct {
 	FixedReference
+	DestroyableReference
 
 	// The context in which the operation was performed. Valid values include a reference to any array which is a member of the same fleet. If the array is not a member of a fleet, `context` will always implicitly be set to the array that received the request.  Other parameters provided with the request, such as names of volumes or snapshots, are resolved relative to the provided `context`.
 	Context Context `json:"context,omitempty"`
 
 	// The snapshot creation time of the original snapshot source. Measured in milliseconds since the UNIX epoch.
 	Created int64 `json:"created,omitempty"`
-
-	// Returns a value of `true` if the protection group snapshot has been destroyed and is pending eradication. The `time_remaining` value displays the amount of time left until the destroyed snapshot is permanently eradicated. Before the `time_remaining` period has elapsed, the destroyed snapshot can be recovered by setting `destroyed=false`. Once the `time_remaining` period has elapsed, the snapshot is permanently eradicated and can no longer be recovered.
-	Destroyed bool `json:"destroyed,omitempty"`
 
 	EradicationConfig ProtectionGroupEradicationConfig `json:"eradication_config,omitempty"`
 
@@ -30,9 +28,6 @@ type ProtectionGroupSnapshot struct {
 
 	// The name suffix appended to the protection group name to make up the full protection group snapshot name in the form `PGROUP.SUFFIX`. If `suffix` is not specified, the protection group name is in the form `PGROUP.NNN`, where `NNN` is a unique monotonically increasing number. If multiple protection group snapshots are created at a time, the suffix name is appended to those snapshots.
 	Suffix string `json:"suffix,omitempty"`
-
-	// The amount of time left until the destroyed snapshot is permanently eradicated. Measured in milliseconds. Before the `time_remaining` period has elapsed, the destroyed snapshot can be recovered by setting `destroyed=false`.
-	TimeRemaining int64 `json:"time_remaining,omitempty"`
 }
 
 type ProtectionGroupSnapshotPostBody struct {

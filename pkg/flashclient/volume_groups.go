@@ -7,13 +7,11 @@ import (
 
 type VolumeGroup struct {
 	VolumeGroupShort
+	DestroyableReference
 	QoS                Qos                `json:"qos"`
-	Destroyed          bool               `json:"destroyed"`
 	Pod                PodShort           `json:"pod"`
 	PriorityAdjustment PriorityAdjustment `json:"priority_adjustment"`
 	Space              Space              `json:"space"`
-	// The amount of time left until the destroyed volume group is permanently eradicated, measured in milliseconds.
-	TimeRemaining int64 `json:"time_remaining"`
 }
 
 type VolumeGroupShort struct {

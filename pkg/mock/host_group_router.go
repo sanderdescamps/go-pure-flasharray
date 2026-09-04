@@ -24,21 +24,22 @@ func InitHostGroupRouter(r *mux.Router, array *fakearray.Array, logger *slog.Log
 func GetHostGroupsHandler(array *fakearray.Array, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		hostGroupNames := splitQueryParam(r.URL.Query().Get("names"))
-		hostGroups := []flashclient.HostGroup{}
+
+		filters := []fakearray.Filter[flashclient.HostGroup]{}
 		if len(hostGroupNames) > 0 {
-			for _, name := range hostGroupNames {
-				hostGroup, err := array.GetHostGroup(name)
-				if err != nil {
-					logger.ErrorContext(r.Context(), "Failed to get host group", "name", name, "error", err)
-					httpJsonError(w, fmt.Sprintf("Host group with name %s not found", name), http.StatusNotFound)
-					return
-				}
-				logger.DebugContext(r.Context(), "Found host group by name", "name", name)
-				hostGroups = append(hostGroups, *hostGroup)
-			}
-		} else {
-			logger.DebugContext(r.Context(), "Getting all host groups")
-			hostGroups = array.GetHostGroups()
+			filters = append(filters, fakearray.WithNames[flashclient.HostGroup](hostGroupNames...))
+		}
+
+		hostGroups, err := array.GetHostGroups(filters...)
+		if err != nil {
+			logger.ErrorContext(r.Context(), "Failed to get host groups", "error", err)
+			httpJsonError(w, fmt.Sprintf("Failed to get host groups: %v", err), http.StatusInternalServerError)
+			return
+		}
+
+		if len(hostGroupNames) > 0 && len(hostGroups) == 0 {
+			httpJsonError(w, fmt.Sprintf("Host groups with names %v not found", hostGroupNames), http.StatusNotFound)
+			return
 		}
 
 		logger.DebugContext(r.Context(), "Returning host groups", "count", len(hostGroups))

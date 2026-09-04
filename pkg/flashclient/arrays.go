@@ -5,21 +5,6 @@ import (
 	"net/http"
 )
 
-type FixedReference struct {
-	Name string `json:"name,omitempty"`
-	Id   string `json:"id,omitempty"`
-}
-
-type NoIdReference struct {
-	Name string `json:"name,omitempty"`
-}
-
-func (f FixedReference) GetId() string { return f.Id }
-
-func (f FixedReference) GetName() string { return f.Name }
-
-func (f NoIdReference) GetName() string { return f.Name }
-
 type Array struct {
 	Id                string            `json:"id"`
 	Name              string            `json:"name"`

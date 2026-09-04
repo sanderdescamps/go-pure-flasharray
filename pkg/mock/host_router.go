@@ -61,7 +61,7 @@ func PostHostHandler(array *fakearray.Array, logger *slog.Logger) http.HandlerFu
 
 		hostsCreated := []flashclient.Host{}
 		for _, name := range hostNames {
-			newHost := fakearray.NewHostPost(name, hostPost)
+			newHost := fakearray.NewHost(name, hostPost)
 			host, err := array.AddHost(newHost)
 			if err != nil {
 				logger.ErrorContext(r.Context(), "Failed to add host", "name", name, "error", err)

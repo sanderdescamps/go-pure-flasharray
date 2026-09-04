@@ -154,7 +154,7 @@ func PostVolumeHandler(array *fakearray.Array, logger *slog.Logger) http.Handler
 
 		volumes := []flashclient.Volume{}
 		for _, name := range volumeNames {
-			newVolume := fakearray.NewVolumeFromPost(name, volumePost)
+			newVolume := fakearray.NewVolume(name, volumePost)
 			volume, err := array.AddVolume(newVolume)
 			if err != nil {
 				logger.ErrorContext(r.Context(), "Failed to add volume", "name", name, "error", err)

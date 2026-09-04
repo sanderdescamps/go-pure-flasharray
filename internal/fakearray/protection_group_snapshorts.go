@@ -11,13 +11,13 @@ import (
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
 )
 
-func ProtectionGroupSnapshotsWithSourceIds(sourceIds ...string) func(*flashclient.ProtectionGroupSnapshot) bool {
+func ProtectionGroupSnapshotsWithSourceIds(sourceIds ...string) Filter[flashclient.ProtectionGroupSnapshot] {
 	return func(s *flashclient.ProtectionGroupSnapshot) bool {
 		return slices.Contains(sourceIds, s.Source.Id)
 	}
 }
 
-func ProtectionGroupSnapshotsWithSourceNames(names ...string) func(*flashclient.ProtectionGroupSnapshot) bool {
+func ProtectionGroupSnapshotsWithSourceNames(names ...string) Filter[flashclient.ProtectionGroupSnapshot] {
 	return func(s *flashclient.ProtectionGroupSnapshot) bool {
 		return slices.Contains(names, s.Source.Name)
 	}
@@ -53,7 +53,7 @@ func (array *Array) GetProtectionGroupSnapshotsForSources(sourceIds ...string) (
 	return snaps, nil
 }
 
-func (array *Array) GetProtectionGroupSnapshots(filters ...func(*flashclient.ProtectionGroupSnapshot) bool) ([]flashclient.ProtectionGroupSnapshot, error) {
+func (array *Array) GetProtectionGroupSnapshots(filters ...Filter[flashclient.ProtectionGroupSnapshot]) ([]flashclient.ProtectionGroupSnapshot, error) {
 	result := []flashclient.ProtectionGroupSnapshot{}
 	for _, snapshot := range array.ProtectionGroupSnapshots {
 		include := true
@@ -123,14 +123,16 @@ func (array *Array) CreateProtectionGroupSnapshot(sourceId string, post flashcli
 			Name: snapshotName,
 			Id:   uuid.New().String(),
 		},
+		DestroyableReference: flashclient.DestroyableReference{
+			Destroyed: false,
+		},
 		Context: sourcePG.Context,
 
 		Source: flashclient.Source{
 			FixedReference: sourcePG.FixedReference,
 		},
-		Created:   time.Now().UnixMilli(),
-		Destroyed: false,
-		Suffix:    suffix,
+		Created: time.Now().UnixMilli(),
+		Suffix:  suffix,
 	}
 
 	return array.AddProtectionGroupSnapshot(newSnap)

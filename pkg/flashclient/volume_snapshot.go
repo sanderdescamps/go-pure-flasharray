@@ -7,18 +7,11 @@ import (
 )
 
 type VolumeSnapshot struct {
-
-	// A globally unique, system-generated ID. The ID cannot be modified and cannot refer to another resource.
-	Id string `json:"id,omitempty"`
-
-	// A user-specified name. The name must be locally unique and can be changed.
-	Name string `json:"name,omitempty"`
+	FixedReference
+	DestroyableReference
 
 	// The snapshot creation time. Measured in milliseconds since the UNIX epoch.
 	Created int64 `json:"created,omitempty"`
-
-	// Returns a value of `true` if the snapshot has been destroyed and is pending eradication. The `time_remaining` value displays the amount of time left until the destroyed volume snapshot is permanently eradicated. Before the `time_remaining` period has elapsed, the destroyed volume snapshot can be recovered by setting `destroyed=false`. Once the `time_remaining` period has elapsed, the volume snapshot is permanently eradicated and can no longer be recovered.
-	Destroyed bool `json:"destroyed,omitempty"`
 
 	// A reference to the pod.
 	Pod FixedReference `json:"pod,omitempty"`
@@ -31,9 +24,6 @@ type VolumeSnapshot struct {
 
 	// The suffix that is appended to the `source_name` value to generate the full volume snapshot name in the form `VOL.SUFFIX`. If the suffix is not specified, the system constructs the snapshot name in the form `VOL.NNN`, where `VOL` is the volume name, and `NNN` is a monotonically increasing number.
 	Suffix string `json:"suffix,omitempty"`
-
-	// The amount of time left until the destroyed snapshot is permanently eradicated. Measured in milliseconds. Before the `time_remaining` period has elapsed, the destroyed snapshot can be recovered by setting `destroyed=false`.
-	TimeRemaining int64 `json:"time_remaining,omitempty"`
 
 	// The context in which the operation was performed. Valid values include a reference to any array which is a member of the same fleet. If the array is not a member of a fleet, `context` will always implicitly be set to the array that received the request.  Other parameters provided with the request, such as names of volumes or snapshots, are resolved relative to the provided `context`.
 	Context FixedReference `json:"context,omitempty"`

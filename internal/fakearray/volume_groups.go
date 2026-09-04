@@ -8,33 +8,6 @@ import (
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
 )
 
-func (array *Array) GetVolumeGroup(id string) (*flashclient.VolumeGroup, error) {
-	for i := range array.VolumeGroups {
-		if array.VolumeGroups[i].Id == id {
-			return array.VolumeGroups[i], nil
-		}
-	}
-	return nil, fmt.Errorf("volume group with ID %s not found", id)
-}
-
-func (array *Array) GetVolumeGroupByName(name string) (*flashclient.VolumeGroup, error) {
-	for i := range array.VolumeGroups {
-		if array.VolumeGroups[i].Name == name {
-			return array.VolumeGroups[i], nil
-		}
-	}
-	return nil, fmt.Errorf("volume group with name %s not found: %w", name, ErrNotFound)
-}
-
-func (array *Array) GetVolumeGroups() []flashclient.VolumeGroup {
-	volumeGroups := make([]flashclient.VolumeGroup, len(array.VolumeGroups))
-	for i, vg := range array.VolumeGroups {
-		volumeGroups[i] = *vg
-	}
-	return volumeGroups
-	// return slices.Collect(SeqToValue(slices.Values(array.VolumeGroups))) --- IGNORE ---
-}
-
 func NewVolumeGroup(name string, post *flashclient.VolumeGroupPost) *flashclient.VolumeGroup {
 	priorityAdjustment := flashclient.NewPriorityAdjustmentDefault()
 	if post != nil && post.PriorityAdjustment != nil {
@@ -55,10 +28,47 @@ func NewVolumeGroup(name string, post *flashclient.VolumeGroupPost) *flashclient
 				Name: name,
 			},
 		},
-		Destroyed:          destroyed,
+		DestroyableReference: flashclient.DestroyableReference{
+			Destroyed: destroyed,
+		},
 		PriorityAdjustment: priorityAdjustment,
 		QoS:                qos,
 	}
+}
+
+func (array *Array) GetVolumeGroup(id string) (*flashclient.VolumeGroup, error) {
+	for i := range array.VolumeGroups {
+		if array.VolumeGroups[i].Id == id {
+			return array.VolumeGroups[i], nil
+		}
+	}
+	return nil, fmt.Errorf("volume group with ID %s not found", id)
+}
+
+func (array *Array) GetVolumeGroupByName(name string) (*flashclient.VolumeGroup, error) {
+	for i := range array.VolumeGroups {
+		if array.VolumeGroups[i].Name == name {
+			return array.VolumeGroups[i], nil
+		}
+	}
+	return nil, fmt.Errorf("volume group with name %s not found: %w", name, ErrNotFound)
+}
+
+func (array *Array) GetVolumeGroups(filters ...Filter[flashclient.VolumeGroup]) []flashclient.VolumeGroup {
+	volumeGroups := []flashclient.VolumeGroup{}
+	for _, vg := range array.VolumeGroups {
+		include := true
+		for _, filter := range filters {
+			if !filter(vg) {
+				include = false
+				break
+			}
+		}
+		if include {
+			volumeGroups = append(volumeGroups, *vg)
+		}
+	}
+	return volumeGroups
 }
 
 func (array *Array) AddVolumeGroup(vg flashclient.VolumeGroup) (*flashclient.VolumeGroup, error) {

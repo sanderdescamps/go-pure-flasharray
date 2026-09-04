@@ -10,7 +10,7 @@ func AlertsWithFlagged(flagged bool) func(*flashclient.Alert) bool {
 	}
 }
 
-func (array *Array) GetAlerts(filters ...func(*flashclient.Alert) bool) ([]flashclient.Alert, error) {
+func (array *Array) GetAlerts(filters ...Filter[flashclient.Alert]) ([]flashclient.Alert, error) {
 	alerts := []flashclient.Alert{}
 	for _, alert := range array.Alerts {
 		matches := true

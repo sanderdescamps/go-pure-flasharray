@@ -8,7 +8,6 @@ import (
 )
 
 func NewPodPost(name string, podPost flashclient.PodPostBody) flashclient.Pod {
-
 	newPod := flashclient.Pod{
 		FixedReference: flashclient.FixedReference{
 			Id:   uuid.New().String(),
@@ -45,6 +44,23 @@ func (array *Array) GetPods() []flashclient.Pod {
 		pods[i] = *pod
 	}
 	return pods
+}
+
+func (array *Array) GetPodsWithFilter(filter ...Filter[flashclient.Pod]) ([]flashclient.Pod, error) {
+	pods := []flashclient.Pod{}
+	for _, pod := range array.Pods {
+		matches := true
+		for _, f := range filter {
+			if !f(pod) {
+				matches = false
+				break
+			}
+		}
+		if matches {
+			pods = append(pods, *pod)
+		}
+	}
+	return pods, nil
 }
 
 func (array *Array) GetPodsByName(name string) (*flashclient.Pod, error) {

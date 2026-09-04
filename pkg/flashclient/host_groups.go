@@ -8,12 +8,10 @@ import (
 
 type HostGroup struct {
 	HostGroupShort
+	DestroyableReference
 
 	// ConnectionCount is the number of volumes connected to the host group
 	ConnectionCount int64 `json:"connection_count,omitempty"`
-
-	// Destroyed indicates if the host group has been destroyed and is pending eradication
-	Destroyed bool `json:"destroyed,omitempty"`
 
 	// HostCount is the number of hosts in the host group
 	HostCount int64 `json:"host_count,omitempty"`
@@ -24,10 +22,6 @@ type HostGroup struct {
 
 	// Space displays provisioned and physical storage consumption information
 	Space *Space `json:"space,omitempty"`
-
-	// TimeRemaining is the time in milliseconds until the destroyed host group
-	// is permanently eradicated
-	TimeRemaining int64 `json:"time_remaining,omitempty"`
 }
 
 type HostGroupShort struct {
@@ -80,6 +74,39 @@ func (fa *FlashClient) GetHostGroup(name string) (*HostGroup, error) {
 		return nil, err
 	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
 		return nil, fmt.Errorf("host group with name %s not found: %w", name, ErrNotFound)
+	} else if res.StatusCode() != http.StatusOK {
+		return nil, fmt.Errorf("failed to get host groups, got status code %d", res.StatusCode())
+	}
+
+	return &result.Items[0], nil
+}
+
+func (fa *FlashClient) GetHostGroupWithFilter(filter ...Filter) (*HostGroup, error) {
+	err := fa.RefreshSession()
+	if err != nil {
+		return nil, fmt.Errorf("failed to refresh session: %v", err)
+	}
+
+	uri := "/host-groups"
+	result := Results[HostGroup]{}
+	req := fa.RestClient.R().
+		SetResult(&result)
+
+	if len(filter) > 0 {
+		f := &QueryParams{}
+		for _, opt := range filter {
+			opt(f)
+		}
+		for _, param := range *f.GetAllowedParam([]string{"ids", "names", "destroyed", "volume_names"}) {
+			req.SetQueryParam(param.Key, strings.Join(param.Values, ","))
+		}
+	}
+
+	res, err := req.Get(uri)
+	if err != nil {
+		return nil, err
+	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+		return nil, fmt.Errorf("host group not found: %w", ErrNotFound)
 	} else if res.StatusCode() != http.StatusOK {
 		return nil, fmt.Errorf("failed to get host groups, got status code %d", res.StatusCode())
 	}
@@ -155,10 +182,14 @@ func (fa *FlashClient) DeleteHostGroup(name string) error {
 	return nil
 }
 
-// GetHostGroupMembers returns all the HostGroupsMembers of all the hosts that are member of certain host groups.
-// If hostGroupNames is empty, it returns all the members of all the host groups.
-// If hostNames is empty, it returns all the members of the specified host groups.
-func (fa *FlashClient) GetHostGroupMembers(hostGroupName []string, hostNames []string) ([]HostGroupMember, error) {
+// GetHostGroupMembers returns all the HostGroupsMembers for a certain host group.
+func (fa *FlashClient) GetHostGroupMembers(hostGroupName string) ([]HostGroupMember, error) {
+	return fa.GetHostGroupMembersWithFilter(
+		WithGroupNames(hostGroupName),
+	)
+}
+
+func (fa *FlashClient) GetHostGroupMembersWithFilter(filter ...Filter) ([]HostGroupMember, error) {
 	err := fa.RefreshSession()
 	if err != nil {
 		return nil, fmt.Errorf("failed to refresh session: %v", err)
@@ -169,18 +200,21 @@ func (fa *FlashClient) GetHostGroupMembers(hostGroupName []string, hostNames []s
 	req := fa.RestClient.R().
 		SetResult(&result)
 
-	if len(hostGroupName) > 0 {
-		req.SetQueryParam("group_names", strings.Join(hostGroupName, ","))
-	}
-	if len(hostNames) > 0 {
-		req.SetQueryParam("member_names", strings.Join(hostNames, ","))
+	if len(filter) > 0 {
+		f := &QueryParams{}
+		for _, opt := range filter {
+			opt(f)
+		}
+		for _, param := range *f.GetAllowedParam([]string{"group_names", "member_names"}) {
+			req.SetQueryParam(param.Key, strings.Join(param.Values, ","))
+		}
 	}
 
 	res, err := req.Get(uri)
 	if err != nil {
 		return nil, err
 	} else if res.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("failed to get host group members for %s, got status code %d", hostGroupName, res.StatusCode())
+		return nil, fmt.Errorf("failed to get host group members, got status code %d", res.StatusCode())
 	}
 
 	return result.Items, nil

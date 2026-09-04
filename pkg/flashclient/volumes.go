@@ -39,28 +39,24 @@ type VolumeShort struct {
 
 type Volume struct {
 	VolumeShort
+	DestroyableReference
 	Context         Context `json:"context"`
 	ConnectionCount int     `json:"connection_count"`
 	// The volume creation time, measured in milliseconds since the UNIX epoch.
-	Created int64 `json:"created"`
-	// Returns a value of `true` if the volume has been destroyed and is pending eradication.
-	Destroyed               bool               `json:"destroyed"`
+	Created                 int64              `json:"created"`
 	HostEncryptionKeyStatus string             `json:"host_encryption_key_status"`
 	PriorityAdjustment      PriorityAdjustment `json:"priority_adjustment"`
 	Provisioned             int64              `json:"provisioned"`
 	QoS                     Qos                `json:"qos"`
 	Serial                  string             `json:"serial"`
 	Space                   Space              `json:"space"`
-	// The amount of time left until the destroyed volume is permanently eradicated, measured in milliseconds.
-	// Before the `time_remaining` period has elapsed, the destroyed volume can be recovered by setting `destroyed=false`.
-	TimeRemaining           int64             `json:"time_remaining"`
-	Pod                     *PodShort         `json:"pod"`
-	Source                  *Source           `json:"source"`
-	Subtype                 string            `json:"subtype"`
-	VolumeGroup             *VolumeGroupShort `json:"volume_group"`
-	RequestedPromotionState string            `json:"requested_promotion_state"`
-	PromotionStatus         string            `json:"promotion_status"`
-	Priority                int               `json:"priority"`
+	Pod                     *PodShort          `json:"pod"`
+	Source                  *Source            `json:"source"`
+	Subtype                 string             `json:"subtype"`
+	VolumeGroup             *VolumeGroupShort  `json:"volume_group"`
+	RequestedPromotionState string             `json:"requested_promotion_state"`
+	PromotionStatus         string             `json:"promotion_status"`
+	Priority                int                `json:"priority"`
 }
 
 type VolumePatch struct {

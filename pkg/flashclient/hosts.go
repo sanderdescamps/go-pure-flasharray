@@ -23,9 +23,9 @@ type HostShort struct {
 
 type Host struct {
 	HostShort
+	DestroyableReference
 	CHAP             Chap             `json:"chap"`
 	ConnectionCount  int              `json:"connection_count"`
-	Destroyed        bool             `json:"destroyed,omitempty"`
 	HostGroup        HostGroupShort   `json:"host_group"`
 	IQNs             []string         `json:"iqns"`
 	NQNs             []string         `json:"nqns"`
@@ -33,7 +33,6 @@ type Host struct {
 	PortConnectivity PortConnectivity `json:"port_connectivity"`
 	PreferredArrays  []ArrayShort     `json:"preferred_arrays"`
 	Space            Space            `json:"space"`
-	TimeRemaining    int64            `json:"time_remaining,omitempty"`
 	VLAN             string           `json:"vlan,omitempty"`
 	WWNs             []string         `json:"wwns"`
 	IsLocal          bool             `json:"is_local"`

@@ -54,13 +54,21 @@ func (array *Array) nextAvailableLun(hostName string) *int64 {
 	return nil
 }
 
-func (array *Array) GetConnections() []flashclient.Connection {
-	connections := make([]flashclient.Connection, len(array.Connections))
-	for i, connection := range array.Connections {
-		connections[i] = *connection
+func (array *Array) GetConnections(filter ...Filter[flashclient.Connection]) []*flashclient.Connection {
+	var filteredConnections []*flashclient.Connection
+	for _, connection := range array.Connections {
+		matches := true
+		for _, f := range filter {
+			if !f(connection) {
+				matches = false
+				break
+			}
+		}
+		if matches {
+			filteredConnections = append(filteredConnections, connection)
+		}
 	}
-
-	return connections
+	return filteredConnections
 }
 
 func (array *Array) AddConnection(connection flashclient.Connection) (*flashclient.Connection, error) {
@@ -81,23 +89,6 @@ func (array *Array) ConnectionExists(hostName string, volumeId string) bool {
 	return false
 }
 
-func (array *Array) GetConnectionsWithFilter(filter ...func(*flashclient.Connection) bool) []*flashclient.Connection {
-	var filteredConnections []*flashclient.Connection
-	for _, connection := range array.Connections {
-		matches := true
-		for _, f := range filter {
-			if !f(connection) {
-				matches = false
-				break
-			}
-		}
-		if matches {
-			filteredConnections = append(filteredConnections, connection)
-		}
-	}
-	return filteredConnections
-}
-
 func (array *Array) CreateHostConnection(hostName string, volumeId string, post flashclient.ConnectionPostBody) (*flashclient.Connection, error) {
 	host, err := array.GetHost(hostName)
 	if err != nil {
@@ -110,7 +101,7 @@ func (array *Array) CreateHostConnection(hostName string, volumeId string, post 
 	}
 
 	//check if connection already exist for this host
-	if conns := array.GetConnectionsWithFilter(ConnectionsWithHostNames(hostName)); len(conns) > 0 {
+	if conns := array.GetConnections(ConnectionsWithHostNames(hostName)); len(conns) > 0 {
 		return nil, fmt.Errorf("connections already exist for this host %s", hostName)
 	}
 
@@ -153,7 +144,7 @@ func (array *Array) CreateHostGroupConnection(hostGroupName string, volumeId str
 
 	//check if any connections already exist for member of the host group
 	for _, member := range hostGroupMembers {
-		if conns := array.GetConnectionsWithFilter(ConnectionsWithHostNames(member.Member.Name)); len(conns) > 0 {
+		if conns := array.GetConnections(ConnectionsWithHostNames(member.Member.Name)); len(conns) > 0 {
 			return nil, fmt.Errorf("connections already exist for one or more members of the host group")
 		}
 	}

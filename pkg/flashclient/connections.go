@@ -45,6 +45,35 @@ func (fa *FlashClient) GetConnections() ([]Connection, error) {
 	return result.Items, nil
 }
 
+func (fa *FlashClient) GetConnectionsWithFilter(filter ...Filter) ([]Connection, error) {
+	err := fa.RefreshSession()
+	if err != nil {
+		return nil, fmt.Errorf("failed to refresh session: %v", err)
+	}
+
+	uri := "/connections"
+	result := Results[Connection]{}
+	req := fa.RestClient.R().
+		SetResult(&result)
+	if len(filter) > 0 {
+		f := &QueryParams{}
+		for _, opt := range filter {
+			opt(f)
+		}
+		for _, param := range *f.GetAllowedParam([]string{"host_names", "host_group_names", "volume_ids", "volume_names"}) {
+			req.SetQueryParam(param.Key, strings.Join(param.Values, ","))
+		}
+	}
+	res, err := req.Get(uri)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get connections: %v", err)
+	} else if res.StatusCode() != http.StatusOK {
+		return nil, fmt.Errorf("failed to get connections, got status code %d", res.StatusCode())
+	}
+
+	return result.Items, nil
+}
+
 func (fa *FlashClient) CreateHostConnections(hostNames []string, volumeIds []string, post ConnectionPostBody) ([]Connection, error) {
 	err := fa.RefreshSession()
 	if err != nil {

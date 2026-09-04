@@ -7,15 +7,14 @@ import (
 
 type Pod struct {
 	FixedReference
+	DestroyableReference
 	Arrays                  []ArrayShort      `json:"arrays"`
-	Destroyed               bool              `json:"destroyed"`
 	FailoverPreferences     []ArrayTiny       `json:"failover_preferences"`
 	Footprint               int               `json:"footprint"`
 	Mediator                string            `json:"mediator"`
 	MediatorVersion         string            `json:"mediator_version"`
 	Source                  Source            `json:"source"`
 	Space                   Space             `json:"space"`
-	TimeRemaining           int               `json:"time_remaining"`
 	RequestedPromotionState string            `json:"requested_promotion_state"`
 	PromotionStatus         string            `json:"promotion_status"`
 	QuotaLimit              int64             `json:"quota_limit"`

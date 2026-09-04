@@ -37,7 +37,7 @@ func GetConnectionsHandler(array *fakearray.Array, logger *slog.Logger) http.Han
 		slices.Sort(volumeIds)
 		volumeIds = slices.Compact(volumeIds)
 
-		filters := []func(*flashclient.Connection) bool{}
+		filters := []fakearray.Filter[flashclient.Connection]{}
 		if len(hostGroupNames) > 0 {
 			filters = append(filters, fakearray.ConnectionsWithHostGroupNames(hostGroupNames...))
 		}
@@ -48,7 +48,7 @@ func GetConnectionsHandler(array *fakearray.Array, logger *slog.Logger) http.Han
 			filters = append(filters, fakearray.ConnectionsWithVolumeIds(volumeIds...))
 		}
 
-		connections := array.GetConnectionsWithFilter(filters...)
+		connections := array.GetConnections(filters...)
 		logger.DebugContext(r.Context(), "Returning connections", "count", len(connections))
 
 		w.Header().Set("Content-Type", "application/json")

@@ -112,7 +112,7 @@ func TestHostGroups(t *testing.T) {
 		t.Logf("Host %s added to host group %s", host.Name, hostGroup.Name)
 
 		// check membership
-		members, err = client.GetHostGroupMembers([]string{hostGroup.Name}, nil)
+		members, err = client.GetHostGroupMembers(hostGroup.Name)
 		if err != nil {
 			t.Fatalf("Failed to get host group members: %v", err)
 		}
@@ -136,7 +136,10 @@ func TestHostGroups(t *testing.T) {
 		t.Logf("Host %s removed from host group %s", hostName, groupName)
 
 		// check membership after removal
-		members, err = client.GetHostGroupMembers([]string{groupName}, []string{hostName})
+		members, err = client.GetHostGroupMembersWithFilter(
+			flashclient.WithGroupNames(groupName),
+			flashclient.WithHostNames(hostName),
+		)
 		if err != nil {
 			t.Fatalf("Failed to get host group members after removal: %v", err)
 		}

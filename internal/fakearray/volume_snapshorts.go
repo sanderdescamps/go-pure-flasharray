@@ -41,10 +41,19 @@ func (array *Array) GetVolumeSnapshotsForSources(sourceIds ...string) ([]flashcl
 	return snaps, nil
 }
 
-func (array *Array) GetVolumeSnapshots() []flashclient.VolumeSnapshot {
+func (array *Array) GetVolumeSnapshots(filters ...Filter[flashclient.VolumeSnapshot]) []flashclient.VolumeSnapshot {
 	result := make([]flashclient.VolumeSnapshot, 0, len(array.VolumeSnapshots))
 	for _, snapshot := range array.VolumeSnapshots {
-		result = append(result, *snapshot)
+		include := true
+		for _, filter := range filters {
+			if !filter(snapshot) {
+				include = false
+				break
+			}
+		}
+		if include {
+			result = append(result, *snapshot)
+		}
 	}
 	return result
 }
@@ -98,14 +107,18 @@ func (array *Array) CreateVolumeSnapshot(sourceId string, post flashclient.Volum
 	}
 
 	newSnap := flashclient.VolumeSnapshot{
-		Name: snapshotName,
-		Id:   uuid.New().String(),
+		FixedReference: flashclient.FixedReference{
+			Name: snapshotName,
+			Id:   uuid.New().String(),
+		},
+		DestroyableReference: flashclient.DestroyableReference{
+			Destroyed: false,
+		},
 		Source: flashclient.Source{
 			FixedReference: sourceVolume.FixedReference,
 		},
-		Created:   time.Now().UnixMilli(),
-		Destroyed: false,
-		Suffix:    suffix,
+		Created: time.Now().UnixMilli(),
+		Suffix:  suffix,
 	}
 
 	if post.Destroyed != nil {
