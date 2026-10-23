@@ -8,6 +8,18 @@ import (
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
 )
 
+func validateVolumeGroup(vg *flashclient.VolumeGroup) error {
+	if vg == nil {
+		return fmt.Errorf("volume group is nil")
+	}
+
+	if err := validVolumeGroupName(vg.Name); err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func NewVolumeGroup(name string, post *flashclient.VolumeGroupPost) *flashclient.VolumeGroup {
 	priorityAdjustment := flashclient.NewPriorityAdjustmentDefault()
 	if post != nil && post.PriorityAdjustment != nil {
@@ -72,6 +84,9 @@ func (array *Array) GetVolumeGroups(filters ...Filter[flashclient.VolumeGroup]) 
 }
 
 func (array *Array) AddVolumeGroup(vg flashclient.VolumeGroup) (*flashclient.VolumeGroup, error) {
+	if err := validateVolumeGroup(&vg); err != nil {
+		return nil, err
+	}
 	if _, err := array.GetVolumeGroupByName(vg.Name); err == nil {
 		return nil, fmt.Errorf("volume group with name %s already exists: %w", vg.Name, ErrAlreadyExists)
 	}
@@ -91,7 +106,12 @@ func (array *Array) UpdateVolumeGroup(id string, vgPatch flashclient.VolumeGroup
 	for i := range array.VolumeGroups {
 		if array.VolumeGroups[i].Id == id {
 			if vgPatch.Name != nil {
-				array.VolumeGroups[i].Name = *vgPatch.Name
+				updated := *array.VolumeGroups[i]
+				updated.Name = *vgPatch.Name
+				if err := validateVolumeGroup(&updated); err != nil {
+					return nil, err
+				}
+				array.VolumeGroups[i].Name = updated.Name
 			}
 			if vgPatch.Destroyed != nil {
 				array.VolumeGroups[i].Destroyed = *vgPatch.Destroyed
@@ -133,7 +153,7 @@ func (array *Array) GetVolumeGroupMembers(volumeGroupIds []string, volumeIds []s
 		if len(volumeIds) < 1 || slices.Contains(volumeIds, volume.Name) {
 			if len(volumeGroupIds) < 1 || slices.Contains(volumeGroupIds, volume.VolumeGroup.Id) {
 				members = append(members, flashclient.VolumeGroupMember{
-					Group:  *volume.VolumeGroup,
+					Group:  volume.VolumeGroup,
 					Member: volume.VolumeShort,
 				})
 			}

@@ -2,7 +2,6 @@ package flashclient
 
 import (
 	"fmt"
-	"net/http"
 )
 
 type Drive struct {
@@ -27,7 +26,10 @@ func (fa *FlashClient) GetDrives() ([]Drive, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get drives: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get drives, got status code %d", res.StatusCode())
 	}
 

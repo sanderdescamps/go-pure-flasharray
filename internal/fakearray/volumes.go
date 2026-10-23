@@ -11,11 +11,6 @@ import (
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
 )
 
-const (
-	// bytesInKB = 1024 * 1024
-	bytesInMB = 1024 * 1024
-)
-
 var (
 	ErrNotFound      = fmt.Errorf("not found")
 	ErrAlreadyExists = fmt.Errorf("already exists")
@@ -37,7 +32,7 @@ func NewVolume(name string, volumePost flashclient.VolumePost) flashclient.Volum
 		qos = *volumePost.QoS
 	}
 
-	provisioned := int64(1) * bytesInMB
+	provisioned := int64(1) * BYTES_IN_MIB
 	if volumePost.Provisioned != 0 {
 		provisioned = volumePost.Provisioned
 	}
@@ -63,7 +58,7 @@ func NewVolume(name string, volumePost flashclient.VolumePost) flashclient.Volum
 		Pod:                     nil,
 		Source:                  nil,
 		Subtype:                 "regular",
-		VolumeGroup:             nil,
+		VolumeGroup:             flashclient.VolumeGroupShort{},
 		RequestedPromotionState: "",
 		PromotionStatus:         "promoted",
 		Priority:                0,
@@ -83,6 +78,36 @@ func NewVolumeSerial() string {
 		b[i] = hexChars[rand.Intn(len(hexChars))]
 	}
 	return string(b)
+}
+
+func validateVolume(volume *flashclient.Volume) error {
+	if volume == nil {
+		return fmt.Errorf("volume is nil")
+	}
+	if volume.Id == "" {
+		return fmt.Errorf("volume ID is empty")
+	}
+	if volume.Name == "" {
+		return fmt.Errorf("volume name is empty")
+	}
+
+	if err := validVolumeName(volume.Name); err != nil {
+		return err
+	}
+
+	if volume.QoS.BandwidthLimit != nil && (*volume.QoS.BandwidthLimit < 1*BYTES_IN_MIB || *volume.QoS.BandwidthLimit > 512*BYTES_IN_GIB) {
+		return fmt.Errorf("Bandwidth limit must be between 1 MB/s and 512 GB/s. Got %d", *volume.QoS.BandwidthLimit)
+	}
+	if volume.QoS.IopsLimit != nil && (*volume.QoS.IopsLimit < 100 || *volume.QoS.IopsLimit > 100000000) {
+		return fmt.Errorf("IOPS limit must be between 100 and 100000000. Got %d", *volume.QoS.IopsLimit)
+	}
+	if volume.Provisioned < 1*BYTES_IN_MIB || volume.Provisioned > 4*BYTES_IN_PIB {
+		return fmt.Errorf("Volume size must be between 1 MB and 4 PB. Got %d", volume.Provisioned)
+	}
+	if volume.Provisioned%512 != 0 {
+		return fmt.Errorf("Volume size must be a multiple of 512 bytes. Got %d", volume.Provisioned)
+	}
+	return nil
 }
 
 func (array *Array) GetVolume(id string) (*flashclient.Volume, error) {
@@ -133,6 +158,10 @@ func splitVolumeName(name string) (string, string) {
 }
 
 func (array *Array) AddVolume(volume flashclient.Volume) (*flashclient.Volume, error) {
+	if err := validVolumeName(volume.Name); err != nil {
+		return nil, err
+	}
+
 	if _, err := array.GetVolumeByName(volume.Name); err == nil {
 		return nil, fmt.Errorf("volume with name %s already exists: %w", volume.Name, ErrAlreadyExists)
 	}
@@ -149,62 +178,123 @@ func (array *Array) AddVolume(volume flashclient.Volume) (*flashclient.Volume, e
 			return nil, fmt.Errorf("failed to get volume group by name %s: %v", volumeGroupName, err)
 		}
 
-		volume.VolumeGroup = &volumeGroup.VolumeGroupShort
+		volume.VolumeGroup = volumeGroup.VolumeGroupShort
 	}
 
 	array.Volumes = append(array.Volumes, &volume)
 	return &volume, nil
 }
 
+func validateVolumeUpdate(volumePatch flashclient.VolumePatch) error {
+	changeCount := 0
+	if volumePatch.Name != nil {
+		changeCount++
+	}
+	if volumePatch.Destroyed != nil {
+		changeCount++
+	}
+	if volumePatch.Pod != nil {
+		changeCount++
+	}
+	if volumePatch.QoS != nil {
+		changeCount++
+	}
+	if volumePatch.VolumeGroup != nil {
+		changeCount++
+	}
+	if changeCount > 1 {
+		return fmt.Errorf("Invalid combination of parameters specified. (destroyed, pod, volume_group, name, qos ...)")
+	}
+
+	return nil
+}
+
 func (array *Array) UpdateVolume(id string, volumePatch flashclient.VolumePatch) (*flashclient.Volume, error) {
+	if err := validateVolumeUpdate(volumePatch); err != nil {
+		return nil, err
+	}
 	for i := range array.Volumes {
 		if array.Volumes[i].Id == id {
+			updatedVolume := array.Volumes[i]
 			if volumePatch.Name != nil {
+				if err := validVolumeName(*volumePatch.Name); err != nil {
+					return nil, err
+				}
 				oldVolumeGroupName, _ := splitVolumeName(array.Volumes[i].Name)
 				newVolumeGroupName, _ := splitVolumeName(*volumePatch.Name)
 				if oldVolumeGroupName != newVolumeGroupName {
-					if newVolumeGroupName == "" {
-						// Moving volume out of any volume group
-						array.Volumes[i].VolumeGroup = nil
-						array.logDebug("Volume with id=%s moved out of any volume group", array.Volumes[i].Id)
-					} else {
-						volumeGroup, err := array.GetVolumeGroupByName(newVolumeGroupName)
-						if errors.Is(err, ErrNotFound) {
-							return nil, fmt.Errorf("volume group with name %s does not exist: %w", newVolumeGroupName, ErrNotFound)
-						} else if err != nil {
-							return nil, fmt.Errorf("failed to get volume group by name %s: %v", newVolumeGroupName, err)
-						}
-						array.logDebug("Volume with id=%s moved into volume group %s", array.Volumes[i].Id, newVolumeGroupName)
-						array.Volumes[i].VolumeGroup = &volumeGroup.VolumeGroupShort
-					}
+					return nil, NewPureError("Cannot move volume through rename.", *volumePatch.Name)
 				}
-				array.Volumes[i].Name = *volumePatch.Name
+				updatedVolume.Name = *volumePatch.Name
 			}
 			if volumePatch.Destroyed != nil {
-				array.Volumes[i].Destroyed = *volumePatch.Destroyed
+				updatedVolume.Destroyed = *volumePatch.Destroyed
 			}
 			if volumePatch.Pod != nil {
-				array.Volumes[i].Pod = volumePatch.Pod
+				updatedVolume.Pod = volumePatch.Pod
 			}
 			if volumePatch.PriorityAdjustment != nil {
-				array.Volumes[i].PriorityAdjustment = *volumePatch.PriorityAdjustment
+				updatedVolume.PriorityAdjustment = *volumePatch.PriorityAdjustment
 			}
 			if volumePatch.Provisioned != nil {
-				array.Volumes[i].Provisioned = *volumePatch.Provisioned
+				updatedVolume.Provisioned = *volumePatch.Provisioned
 			}
 			if volumePatch.QoS != nil {
-				array.Volumes[i].QoS = *volumePatch.QoS
+				if volumePatch.QoS.IopsLimit != nil {
+					if *volumePatch.QoS.IopsLimit < 0 {
+						volumePatch.QoS.IopsLimit = nil
+					} else {
+						updatedVolume.QoS.IopsLimit = volumePatch.QoS.IopsLimit
+					}
+				}
+				if volumePatch.QoS.BandwidthLimit != nil {
+					if *volumePatch.QoS.BandwidthLimit < 0 {
+						volumePatch.QoS.BandwidthLimit = nil
+					} else {
+						updatedVolume.QoS.BandwidthLimit = volumePatch.QoS.BandwidthLimit
+					}
+				}
 			}
 			if volumePatch.RequestedPromotionState != nil {
-				array.Volumes[i].RequestedPromotionState = *volumePatch.RequestedPromotionState
+				updatedVolume.RequestedPromotionState = *volumePatch.RequestedPromotionState
+			}
+			if newGroupRef := volumePatch.VolumeGroup; newGroupRef != nil {
+				if newGroupRef.Name != nil && newGroupRef.Id != nil {
+					return nil, NewPureError("Invalid combination of parameters specified.", "name, id")
+				} else if newGroupRef.Name != nil {
+					if *newGroupRef.Name != "" {
+						newVolumeGroup, err := array.GetVolumeGroupByName(*newGroupRef.Name)
+						if err != nil {
+							return nil, NewPureError("Container does not exist.", *newGroupRef.Name)
+						}
+						updatedVolume.VolumeGroup = newVolumeGroup.VolumeGroupShort
+					} else {
+						updatedVolume.VolumeGroup = flashclient.VolumeGroupShort{}
+					}
+
+				} else if newGroupRef.Id != nil {
+					if *newGroupRef.Id != "" {
+						newVolumeGroup, err := array.GetVolumeGroup(*newGroupRef.Id)
+						if err != nil {
+							return nil, NewPureError("Container does not exist.", *newGroupRef.Id)
+						}
+						updatedVolume.VolumeGroup = newVolumeGroup.VolumeGroupShort
+					} else {
+						updatedVolume.VolumeGroup = flashclient.VolumeGroupShort{}
+					}
+				}
 			}
 
-			return array.Volumes[i], nil
+			if err := validateVolume(updatedVolume); err != nil {
+				return nil, err
+			}
+			array.Volumes[i] = updatedVolume
+
+			return updatedVolume, nil
 		}
 	}
 
 	return nil, fmt.Errorf("volume with ID %s not found", id)
-
 }
 
 func (array *Array) EradicateVolume(id string) error {

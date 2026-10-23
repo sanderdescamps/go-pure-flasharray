@@ -2,7 +2,6 @@ package flashclient
 
 import (
 	"fmt"
-	"net/http"
 )
 
 type Controller struct {
@@ -27,7 +26,10 @@ func (fa *FlashClient) GetControllers() ([]Controller, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get controllers: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get controllers, got status code %d", res.StatusCode())
 	}
 	return result.Items, nil

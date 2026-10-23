@@ -68,7 +68,7 @@ func (fa *FlashClient) RefreshSession() error {
 			Post("/login")
 		if err != nil {
 			return fmt.Errorf("failed to login, error: %v, response: %s", err, res.String())
-		} else if res.StatusCode() != http.StatusOK {
+		} else if res.IsError() {
 			return fmt.Errorf("failed to login, status code: %d, response: %s", res.StatusCode(), res.String())
 		}
 
@@ -101,8 +101,8 @@ func GetAPISupportedVersions(endpoint string, insecure bool) (ApiVersions, error
 		Get(endpoint + "/api/api_version")
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("not a valid FlashArray REST API server")
+	} else if res.IsError() {
+		return nil, fmt.Errorf("not a valid FlashArray REST API server, status code: %d, response: %s", res.StatusCode(), res.String())
 	} else if len(result.Versions) == 0 {
 		return nil, fmt.Errorf("not a valid FlashArray REST API version: %v", result.Versions)
 	}
@@ -167,6 +167,7 @@ func NewFlashClient(endpoint string, apitoken string, config ...ClientConfig) (*
 		"X-Request-ID": cfg.RequestID,
 		"User-Agent":   FARestUserAgent + " (" + cfg.UserAgent + ")",
 	})
+	client.SetError(PureErrorResponse{})
 
 	if cfg.Debug {
 		client.SetDebug(true)

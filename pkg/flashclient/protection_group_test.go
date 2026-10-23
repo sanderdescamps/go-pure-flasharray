@@ -9,7 +9,7 @@ import (
 
 func TestProtectionGroups(t *testing.T) {
 	client, teardown := setupTestClient(t)
-	t.Cleanup(teardown)
+	t.Cleanup(func() { teardown(t) })
 
 	t.Run("protection_groups_list", func(t *testing.T) {
 		pgs, err := client.GetProtectionGroups()

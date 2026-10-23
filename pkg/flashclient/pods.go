@@ -11,34 +11,34 @@ type Pod struct {
 	Arrays                  []ArrayShort      `json:"arrays"`
 	FailoverPreferences     []ArrayTiny       `json:"failover_preferences"`
 	Footprint               int               `json:"footprint"`
-	Mediator                string            `json:"mediator"`
-	MediatorVersion         string            `json:"mediator_version"`
+	Mediator                *string           `json:"mediator"`
+	MediatorVersion         *string           `json:"mediator_version"`
 	Source                  Source            `json:"source"`
 	Space                   Space             `json:"space"`
-	RequestedPromotionState string            `json:"requested_promotion_state"`
-	PromotionStatus         string            `json:"promotion_status"`
-	QuotaLimit              int64             `json:"quota_limit"`
-	LinkSourceCount         int               `json:"link_source_count"`
-	LinkTargetCount         int               `json:"link_target_count"`
-	ArrayCount              int               `json:"array_count"`
+	RequestedPromotionState *string           `json:"requested_promotion_state"`
+	PromotionStatus         *string           `json:"promotion_status"`
+	QuotaLimit              *int64            `json:"quota_limit"`
+	LinkSourceCount         *int              `json:"link_source_count"`
+	LinkTargetCount         *int              `json:"link_target_count"`
+	ArrayCount              *int              `json:"array_count"`
 	EradicationConfig       EradicationConfig `json:"eradication_config"`
 }
 
 type PodPostBody struct {
-	FailoverPreferences []ArrayTiny `json:"failover_preferences"`
-	QuotaLimit          *int64      `json:"quota_limit"`
-	Source              *Source     `json:"source"`
+	FailoverPreferences []ArrayTiny `json:"failover_preferences,omitempty"`
+	QuotaLimit          *int64      `json:"quota_limit,omitempty"`
+	Source              *Source     `json:"source,omitempty"`
 }
 
 type PodPatchBody struct {
-	Name                    *string     `json:"name"`
-	Destroyed               *bool       `json:"destroyed"`
-	FailoverPreferences     []ArrayTiny `json:"failover_preferences"`
-	IgnoreUsage             *bool       `json:"ignore_usage"`
-	Mediator                *string     `json:"mediator"`
-	QuotaLimit              *int64      `json:"quota_limit"`
-	Source                  *Source     `json:"source"`
-	RequestedPromotionState *string     `json:"requested_promotion_state"`
+	Name                    *string     `json:"name,omitempty"`
+	Destroyed               *bool       `json:"destroyed,omitempty"`
+	FailoverPreferences     []ArrayTiny `json:"failover_preferences,omitempty"`
+	IgnoreUsage             *bool       `json:"ignore_usage,omitempty"`
+	Mediator                *string     `json:"mediator,omitempty"`
+	QuotaLimit              *int64      `json:"quota_limit,omitempty"`
+	Source                  *Source     `json:"source,omitempty"`
+	RequestedPromotionState *string     `json:"requested_promotion_state,omitempty"`
 }
 
 type PodShort struct {
@@ -59,7 +59,10 @@ func (fa *FlashClient) GetPods() ([]Pod, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get pods: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get pods, got status code %d", res.StatusCode())
 	}
 
@@ -82,7 +85,10 @@ func (fa *FlashClient) GetPod(id string) (*Pod, error) {
 		return nil, err
 	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
 		return nil, fmt.Errorf("pod with ID %s not found: %w", id, ErrNotFound)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get pod with ID %s: %w", id, PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get pod with ID %s, got status code %d", id, res.StatusCode())
 	}
 
@@ -105,7 +111,10 @@ func (fa *FlashClient) GetPodByName(name string) (*Pod, error) {
 		return nil, err
 	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
 		return nil, fmt.Errorf("pod with name %s not found: %w", name, ErrNotFound)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get pod with name %s: %w", name, PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get pod with name %s, got status code %d", name, res.StatusCode())
 	}
 
@@ -127,7 +136,10 @@ func (fa *FlashClient) CreatePod(name string, podPost PodPostBody) (*Pod, error)
 		Post(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to create pod with name %s: %w", name, PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to create pod with name %s, got status code %d", name, res.StatusCode())
 	}
 	if len(result.Items) == 0 {
@@ -152,7 +164,10 @@ func (fa *FlashClient) UpdatePod(id string, podPatch PodPatchBody) (*Pod, error)
 		Patch(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to update pod with ID %s: %w", id, PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to update pod with ID %s, got status code %d", id, res.StatusCode())
 	}
 	if len(result.Items) == 0 {
@@ -181,7 +196,10 @@ func (fa *FlashClient) EradicatePod(id string) error {
 		Delete(uri)
 	if err != nil {
 		return err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return fmt.Errorf("failed to eradicate pod with ID %s: %w", id, PureErrorResponse)
+		}
 		return fmt.Errorf("failed to eradicate pod with ID %s, got status code %d", id, res.StatusCode())
 	}
 

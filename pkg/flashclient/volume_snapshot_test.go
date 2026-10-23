@@ -9,7 +9,7 @@ import (
 
 func TestVolumeSnapshots(t *testing.T) {
 	client, teardown := setupTestClient(t)
-	t.Cleanup(teardown)
+	t.Cleanup(func() { teardown(t) })
 
 	t.Run("volume_snapshot_list", func(t *testing.T) {
 		snapshots, err := client.GetVolumeSnapshots()
@@ -21,7 +21,7 @@ func TestVolumeSnapshots(t *testing.T) {
 
 	t.Run("volume_snapshot_lifecycle", func(t *testing.T) {
 		volume, err := client.CreateVolume(NewRandomName("volume", 8), flashclient.VolumePost{
-			Provisioned: 1024,
+			Provisioned: 5 * BYTES_IN_GIB,
 		})
 		if err != nil {
 			t.Fatalf("Failed to create volume: %v", err)
@@ -87,7 +87,7 @@ func TestVolumeSnapshots(t *testing.T) {
 	})
 
 	t.Run("volume_snapshot_get_by_name", func(t *testing.T) {
-		volume, err := client.CreateVolume(NewRandomName("volume", 8), flashclient.VolumePost{Provisioned: 1048576})
+		volume, err := client.CreateVolume(NewRandomName("volume", 8), flashclient.VolumePost{Provisioned: 5 * BYTES_IN_GIB})
 		if err != nil {
 			t.Fatalf("Failed to create volume: %v", err)
 		}
@@ -116,7 +116,7 @@ func TestVolumeSnapshots(t *testing.T) {
 	})
 
 	t.Run("volume_snapshot_update_rename", func(t *testing.T) {
-		volume, err := client.CreateVolume(NewRandomName("volume", 8), flashclient.VolumePost{Provisioned: 1048576})
+		volume, err := client.CreateVolume(NewRandomName("volume", 8), flashclient.VolumePost{Provisioned: 5 * BYTES_IN_GIB})
 		if err != nil {
 			t.Fatalf("Failed to create volume: %v", err)
 		}

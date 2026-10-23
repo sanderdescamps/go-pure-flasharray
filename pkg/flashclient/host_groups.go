@@ -51,7 +51,10 @@ func (fa *FlashClient) GetHostGroups() ([]HostGroup, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get host groups: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get host groups, got status code %d", res.StatusCode())
 	}
 
@@ -74,7 +77,10 @@ func (fa *FlashClient) GetHostGroup(name string) (*HostGroup, error) {
 		return nil, err
 	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
 		return nil, fmt.Errorf("host group with name %s not found: %w", name, ErrNotFound)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get host groups: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get host groups, got status code %d", res.StatusCode())
 	}
 
@@ -107,7 +113,10 @@ func (fa *FlashClient) GetHostGroupWithFilter(filter ...Filter) (*HostGroup, err
 		return nil, err
 	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
 		return nil, fmt.Errorf("host group not found: %w", ErrNotFound)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get host groups: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get host groups, got status code %d", res.StatusCode())
 	}
 
@@ -128,7 +137,10 @@ func (fa *FlashClient) CreateHostGroup(name string) (*HostGroup, error) {
 		Post(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to create host group %s: %w", name, PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to create host group %s, got status code %d", name, res.StatusCode())
 	}
 	if len(result.Items) == 0 {
@@ -153,7 +165,10 @@ func (fa *FlashClient) UpdateHostGroup(name string, patch HostGroupPatchBody) (*
 		Patch(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to update host group %s: %w", name, PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to update host group %s, got status code %d", name, res.StatusCode())
 	}
 	if len(result.Items) == 0 {
@@ -175,7 +190,10 @@ func (fa *FlashClient) DeleteHostGroup(name string) error {
 		Delete(uri)
 	if err != nil {
 		return err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return fmt.Errorf("failed to delete host group %s: %w", name, PureErrorResponse)
+		}
 		return fmt.Errorf("failed to delete host group %s, got status code %d", name, res.StatusCode())
 	}
 
@@ -213,7 +231,10 @@ func (fa *FlashClient) GetHostGroupMembersWithFilter(filter ...Filter) ([]HostGr
 	res, err := req.Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get host group members: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get host group members, got status code %d", res.StatusCode())
 	}
 
@@ -236,7 +257,10 @@ func (fa *FlashClient) AddHostGroupMembers(hostGroupName string, hostNames []str
 		Post(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to add members to host group %s: %w", hostGroupName, PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to add members to host group %s, got status code %d", hostGroupName, res.StatusCode())
 	}
 
@@ -257,7 +281,10 @@ func (fa *FlashClient) DeleteHostGroupMembers(hostGroupName string, hostNames []
 		Delete(uri)
 	if err != nil {
 		return err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return fmt.Errorf("failed to delete members from host group %s: %w", hostGroupName, PureErrorResponse)
+		}
 		return fmt.Errorf("failed to delete members from host group %s, got status code %d", hostGroupName, res.StatusCode())
 	}
 

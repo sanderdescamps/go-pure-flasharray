@@ -6,7 +6,7 @@ import (
 
 func TestArrays(t *testing.T) {
 	client, teardown := setupTestClient(t)
-	t.Cleanup(teardown)
+	t.Cleanup(func() { teardown(t) })
 
 	t.Run("arrays_list", func(t *testing.T) {
 		al, err := client.GetArrays()

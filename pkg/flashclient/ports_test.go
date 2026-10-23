@@ -6,7 +6,7 @@ import (
 
 func TestPorts(t *testing.T) {
 	client, teardown := setupTestClient(t)
-	t.Cleanup(teardown)
+	t.Cleanup(func() { teardown(t) })
 
 	t.Run("ports_list", func(t *testing.T) {
 		ports, err := client.GetPorts()

@@ -63,7 +63,10 @@ func (fa *FlashClient) GetProtectionGroupSnapshots() ([]ProtectionGroupSnapshot,
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get protection groups: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get protection groups, got status code %d", res.StatusCode())
 	}
 
@@ -86,7 +89,10 @@ func (fa *FlashClient) GetProtectionGroupSnapshot(id string) (*ProtectionGroupSn
 		return nil, err
 	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
 		return nil, fmt.Errorf("protection group snapshot with ID %s not found: %w", id, ErrNotFound)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get protection group snapshot with ID %s: %w", id, PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get protection group snapshot with ID %s, got status code %d", id, res.StatusCode())
 	}
 
@@ -109,7 +115,10 @@ func (fa *FlashClient) GetProtectionGroupSnapshotByName(name string) (*Protectio
 		return nil, err
 	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
 		return nil, fmt.Errorf("protection group snapshot with name %s not found: %w", name, ErrNotFound)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get protection group snapshot with name %s: %w", name, PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get protection group snapshot with name %s, got status code %d", name, res.StatusCode())
 	}
 
@@ -130,7 +139,10 @@ func (fa *FlashClient) GetProtectionGroupSnapshotsForSource(pgId string) ([]Prot
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get protection group snapshots: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get protection group snapshots, got status code %d", res.StatusCode())
 	}
 
@@ -152,7 +164,10 @@ func (fa *FlashClient) CreateProtectionGroupSnapshot(pgId string, body Protectio
 		Post(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to create protection group snapshot: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to create protection group snapshot, got status code %d", res.StatusCode())
 	}
 
@@ -178,7 +193,10 @@ func (fa *FlashClient) UpdateProtectionGroupSnapshot(snapId string, body Protect
 		Patch(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to patch protection group snapshot: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to patch protection group snapshot, got status code %d", res.StatusCode())
 	}
 
@@ -210,8 +228,11 @@ func (fa *FlashClient) EradicateProtectionGroupSnapshot(snapId string) error {
 		Delete(uri)
 	if err != nil {
 		return err
-	} else if res.StatusCode() != http.StatusOK {
-		return fmt.Errorf("failed to delete protection group snapshot, got status code %d", res.StatusCode())
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return fmt.Errorf("failed to eradicate protection group snapshot: %w", PureErrorResponse)
+		}
+		return fmt.Errorf("failed to eradicate protection group snapshot, got status code %d", res.StatusCode())
 	}
 
 	return nil

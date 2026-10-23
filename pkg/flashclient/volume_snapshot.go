@@ -2,7 +2,6 @@ package flashclient
 
 import (
 	"fmt"
-	"net/http"
 	"strings"
 )
 
@@ -128,7 +127,10 @@ func (fa *FlashClient) GetVolumeSnapshots() ([]VolumeSnapshot, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != 200 {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get volume snapshots: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get volume snapshots, got status code %d", res.StatusCode())
 	}
 	return result.Items, nil
@@ -148,7 +150,10 @@ func (fa *FlashClient) GetVolumeSnapshotsForVolume(volumeIds ...string) ([]Volum
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != 200 {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get volume snapshots: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get volume snapshots, got status code %d", res.StatusCode())
 	}
 	return result.Items, nil
@@ -168,7 +173,10 @@ func (fa *FlashClient) GetVolumeSnapshot(snapshotId string) (*VolumeSnapshot, er
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != 200 {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get volume snapshots: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get volume snapshots, got status code %d", res.StatusCode())
 	}
 	if len(result.Items) == 0 {
@@ -191,7 +199,10 @@ func (fa *FlashClient) GetVolumeSnapshotByName(snapshotName string) (*VolumeSnap
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get volume snapshots: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get volume snapshots, got status code %d", res.StatusCode())
 	}
 	if len(result.Items) == 0 {
@@ -215,7 +226,10 @@ func (fa *FlashClient) CreateVolumeSnapshot(volumeId string, snapshotPost Volume
 		Post(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to create volume snapshot: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to create volume snapshot, got status code %d", res.StatusCode())
 	}
 	if len(result.Items) == 0 {
@@ -239,7 +253,10 @@ func (fa *FlashClient) UpdateVolumeSnapshot(snapshotId string, snapshotPatch Vol
 		Patch(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to update volume snapshot: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to update volume snapshot, got status code %d", res.StatusCode())
 	}
 	if len(result.Items) == 0 {
@@ -269,7 +286,10 @@ func (fa *FlashClient) EradicateVolumeSnapshot(snapshotId string) error {
 		Delete(uri)
 	if err != nil {
 		return err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return fmt.Errorf("failed to eradicate volume snapshot: %w", PureErrorResponse)
+		}
 		return fmt.Errorf("failed to eradicate volume snapshot, got status code %d", res.StatusCode())
 	}
 	return nil

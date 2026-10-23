@@ -6,7 +6,7 @@ import (
 
 func TestControllers(t *testing.T) {
 	client, teardown := setupTestClient(t)
-	t.Cleanup(teardown)
+	t.Cleanup(func() { teardown(t) })
 
 	t.Run("controller_list", func(t *testing.T) {
 		controllers, err := client.GetControllers()

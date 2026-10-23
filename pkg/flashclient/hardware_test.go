@@ -6,7 +6,7 @@ import (
 
 func TestHardware(t *testing.T) {
 	client, teardown := setupTestClient(t)
-	t.Cleanup(teardown)
+	t.Cleanup(func() { teardown(t) })
 
 	t.Run("hardware_list", func(t *testing.T) {
 		hardware, err := client.GetHardware()

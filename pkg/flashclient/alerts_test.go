@@ -6,7 +6,7 @@ import (
 
 func TestAlerts(t *testing.T) {
 	client, teardown := setupTestClient(t)
-	t.Cleanup(teardown)
+	t.Cleanup(func() { teardown(t) })
 
 	t.Run("alerts_list", func(t *testing.T) {
 		alerts, err := client.GetAlerts()

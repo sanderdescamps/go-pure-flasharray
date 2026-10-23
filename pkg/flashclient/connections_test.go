@@ -9,7 +9,7 @@ import (
 
 func TestConnections(t *testing.T) {
 	client, teardown := setupTestClient(t)
-	t.Cleanup(teardown)
+	t.Cleanup(func() { teardown(t) })
 
 	t.Run("connections_list", func(t *testing.T) {
 		connections, err := client.GetConnections()
@@ -85,36 +85,45 @@ func TestConnections(t *testing.T) {
 
 	t.Run("host_group_connection_lifecycle", func(t *testing.T) {
 		hostName := NewRandomName("host", 8)
+		t.Logf("creating host: %s", hostName)
 		host, err := client.CreateHost(hostName, flashclient.HostPostBody{
 			IQNs: []string{fmt.Sprintf("iqn.2026-example.com:%s", NewString(8))},
 		})
 		if err != nil {
 			t.Fatalf("Failed to create host: %v", err)
 		}
+		t.Logf("created host: %+v", host)
 		t.Cleanup(func() { client.DeleteHost(host.Name) })
 
 		groupName := NewRandomName("hg", 8)
+		t.Logf("creating host group: %s", groupName)
 		group, err := client.CreateHostGroup(groupName)
 		if err != nil {
 			t.Fatalf("Failed to create host group: %v", err)
 		}
+		t.Logf("created host group: %+v", group)
 		t.Cleanup(func() { client.DeleteHostGroup(group.Name) })
 
+		t.Logf("adding host %s to host group %s", hostName, groupName)
 		_, err = client.AddHostGroupMembers(groupName, []string{hostName})
 		if err != nil {
 			t.Fatalf("Failed to add host to host group: %v", err)
 		}
+		t.Logf("added host %s to host group %s", hostName, groupName)
 
 		volumeName := NewRandomName("vol", 8)
+		t.Logf("creating volume: %s", volumeName)
 		volume, err := client.CreateVolume(volumeName, flashclient.VolumePost{Provisioned: 1048576})
 		if err != nil {
 			t.Fatalf("Failed to create volume: %v", err)
 		}
+		t.Logf("created volume: %+v", volume)
 		t.Cleanup(func() {
 			client.DestroyVolume(volume.Id)
 			client.EradicateVolume(volume.Id)
 		})
 
+		t.Logf("creating connection: host group=%s, volume ID=%s", groupName, volume.Id)
 		connections, err := client.CreateHostGroupConnections([]string{groupName}, []string{volume.Id}, flashclient.ConnectionPostBody{})
 		if err != nil {
 			t.Fatalf("Failed to create host group connection: %v", err)
@@ -131,7 +140,9 @@ func TestConnections(t *testing.T) {
 			}
 		}
 		t.Logf("Host group connection created: group=%s, volume=%s, connections=%d", groupName, volumeName, len(connections))
+		t.Logf("created connections: %+v", connections)
 
+		t.Logf("deleting connection: host group=%s, volume ID=%s", groupName, volume.Id)
 		err = client.DeleteHostGroupConnections([]string{groupName}, []string{volume.Id})
 		if err != nil {
 			t.Fatalf("Failed to delete host group connection: %v", err)
@@ -142,6 +153,7 @@ func TestConnections(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Failed to get connections after delete: %v", err)
 		}
+		t.Logf("connections after deletion: %+v", allConns)
 		for _, c := range allConns {
 			if c.HostGroup.Name == groupName && c.Volume.Id == volume.Id {
 				t.Errorf("Expected connection group=%s volume=%s to be deleted", groupName, volume.Id)

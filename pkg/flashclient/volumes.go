@@ -1,13 +1,71 @@
 package flashclient
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 )
 
 type Qos struct {
+	// BandwidthLimit specifies the maximum allowed bandwidth for the volume. Negative values result in no limit.
 	BandwidthLimit *int64 `json:"bandwidth_limit"`
-	IopsLimit      *int64 `json:"iops_limit"`
+	// IopsLimit specifies the maximum allowed IOPS for the volume. Negative values result in no limit.
+	IopsLimit *int64 `json:"iops_limit"`
+}
+
+// Custom JSON marshal is required to encode negative limits as empty strings. This allows to disable the limit by setting a negative value.
+func (qos Qos) MarshalJSON() ([]byte, error) {
+	encodeLimit := func(limit *int64) any {
+		if limit != nil && *limit < 0 {
+			return ""
+		}
+		return limit
+	}
+
+	return json.Marshal(struct {
+		BandwidthLimit any `json:"bandwidth_limit"`
+		IopsLimit      any `json:"iops_limit"`
+	}{
+		BandwidthLimit: encodeLimit(qos.BandwidthLimit),
+		IopsLimit:      encodeLimit(qos.IopsLimit),
+	})
+}
+
+func (qos *Qos) UnmarshalJSON(data []byte) error {
+	var encoded struct {
+		BandwidthLimit json.RawMessage `json:"bandwidth_limit"`
+		IopsLimit      json.RawMessage `json:"iops_limit"`
+	}
+	if err := json.Unmarshal(data, &encoded); err != nil {
+		return err
+	}
+
+	decodeLimit := func(data json.RawMessage, current *int64) (*int64, error) {
+		if len(data) == 0 {
+			return current, nil
+		}
+		if string(data) == `""` {
+			unlimited := int64(-1)
+			return &unlimited, nil
+		}
+		var limit *int64
+		if err := json.Unmarshal(data, &limit); err != nil {
+			return nil, err
+		}
+		return limit, nil
+	}
+
+	updated := *qos
+	var err error
+	if updated.BandwidthLimit, err = decodeLimit(encoded.BandwidthLimit, qos.BandwidthLimit); err != nil {
+		return fmt.Errorf("invalid bandwidth_limit: %w", err)
+	}
+	if updated.IopsLimit, err = decodeLimit(encoded.IopsLimit, qos.IopsLimit); err != nil {
+		return fmt.Errorf("invalid iops_limit: %w", err)
+	}
+	*qos = updated
+	return nil
 }
 
 func NewQosDefault() Qos {
@@ -53,33 +111,39 @@ type Volume struct {
 	Pod                     *PodShort          `json:"pod"`
 	Source                  *Source            `json:"source"`
 	Subtype                 string             `json:"subtype"`
-	VolumeGroup             *VolumeGroupShort  `json:"volume_group"`
+	VolumeGroup             VolumeGroupShort   `json:"volume_group"`
 	RequestedPromotionState string             `json:"requested_promotion_state"`
 	PromotionStatus         string             `json:"promotion_status"`
 	Priority                int                `json:"priority"`
 }
 
 type VolumePatch struct {
-	Destroyed               *bool               `json:"destroyed,omitempty"`
-	Name                    *string             `json:"name,omitempty"`
-	Pod                     *PodShort           `json:"pod,omitempty"`
-	PriorityAdjustment      *PriorityAdjustment `json:"priority_adjustment,omitempty"`
-	Provisioned             *int64              `json:"provisioned,omitempty"`
-	QoS                     *Qos                `json:"qos,omitempty"`
-	RequestedPromotionState *string             `json:"requested_promotion_state,omitempty"`
-	// VolumeGroup             *VolumeGroupShort   `json:"volume_group,omitempty"`
+	Destroyed               *bool                   `json:"destroyed,omitempty"`
+	Name                    *string                 `json:"name,omitempty"`
+	Pod                     *PodShort               `json:"pod,omitempty"`
+	PriorityAdjustment      *PriorityAdjustment     `json:"priority_adjustment,omitempty"`
+	Provisioned             *int64                  `json:"provisioned,omitempty"`
+	QoS                     *Qos                    `json:"qos,omitempty"`
+	RequestedPromotionState *string                 `json:"requested_promotion_state,omitempty"`
+	VolumeGroup             *VolumePatchVolumeGroup `json:"volume_group,omitempty"`
+}
+
+type VolumePatchVolumeGroup struct {
+	Name *string `json:"name,omitempty"`
+	Id   *string `json:"id,omitempty"`
 }
 
 type VolumePost struct {
-	Destroyed          *bool               `json:"destroyed"`
-	PriorityAdjustment *PriorityAdjustment `json:"priority_adjustment"`
-	Provisioned        int64               `json:"provisioned"`
-	QoS                *Qos                `json:"qos"`
+	Destroyed          *bool               `json:"destroyed,omitempty"`
+	PriorityAdjustment *PriorityAdjustment `json:"priority_adjustment,omitempty"`
+	Provisioned        int64               `json:"provisioned,omitempty"`
+	QoS                *Qos                `json:"qos,omitempty"`
 	// The type of volume. Values include `protocol_endpoint` and `regular`.
-	Source               Source                 `json:"source"`
-	SubType              string                 `json:"subtype"`
-	Tags                 []*Tag                 `json:"tags"`
-	AddToPromotionGroups []ProtectionGroupShort `json:"add_to_promotion_group"`
+	Source               *Source                `json:"source,omitempty"`
+	Overwrite            *bool                  `json:"-"`
+	SubType              string                 `json:"subtype,omitempty"`
+	Tags                 []*Tag                 `json:"tags,omitempty"`
+	AddToPromotionGroups []ProtectionGroupShort `json:"add_to_promotion_group,omitempty"`
 }
 
 func (fa *FlashClient) GetVolumes() ([]Volume, error) {
@@ -95,7 +159,10 @@ func (fa *FlashClient) GetVolumes() ([]Volume, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get volumes: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get volumes, got status code %d", res.StatusCode())
 	}
 
@@ -116,7 +183,10 @@ func (fa *FlashClient) GetVolume(id string) (*Volume, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get volumes: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get volumes, got status code %d", res.StatusCode())
 	}
 
@@ -142,7 +212,10 @@ func (fa *FlashClient) GetVolumeByName(name string) (*Volume, error) {
 		return nil, err
 	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
 		return nil, fmt.Errorf("volume with name %s not found: %w", name, ErrNotFound)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get volumes: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get volumes, got status code %d", res.StatusCode())
 	}
 
@@ -164,7 +237,10 @@ func (fa *FlashClient) UpdateVolume(id string, volumePatch VolumePatch) (*Volume
 		Patch(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to update volume: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to update volume, got status code %d", res.StatusCode())
 	}
 	if len(result.Items) == 0 {
@@ -186,15 +262,26 @@ func (fa *FlashClient) CreateVolume(name string, volumePost VolumePost) (*Volume
 
 	uri := "/volumes"
 	result := Results[Volume]{}
-	res, err := fa.RestClient.R().
+	req := fa.RestClient.R().
 		SetQueryParam("names", name).
 		SetBody(&volumePost).
-		SetResult(&result).
-		Post(uri)
+		SetResult(&result)
+	if volumePost.Source != nil {
+		if volumePost.Overwrite != nil {
+			req.SetQueryParam("overwrite", strconv.FormatBool(*volumePost.Overwrite))
+		} else {
+			return nil, fmt.Errorf("overwrite must be specified when source is provided")
+		}
+	}
+
+	res, err := req.Post(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
-		return nil, fmt.Errorf("failed to create volume, got status code %d", res.StatusCode())
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to create volume: %w", PureErrorResponse)
+		}
+		return nil, fmt.Errorf("failed to create volume, got status code %d body: %v", res.StatusCode(), res.String())
 	}
 
 	if len(result.Items) == 0 {
@@ -215,7 +302,10 @@ func (fa *FlashClient) EradicateVolume(id string) error {
 		Delete(uri)
 	if err != nil {
 		return err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return fmt.Errorf("failed to eradicate volume: %w", PureErrorResponse)
+		}
 		return fmt.Errorf("failed to eradicate volume, got status code %d", res.StatusCode())
 	}
 

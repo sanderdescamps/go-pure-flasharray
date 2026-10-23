@@ -2,7 +2,6 @@ package flashclient
 
 import (
 	"fmt"
-	"net/http"
 )
 
 type Alert struct {
@@ -38,7 +37,10 @@ func (fa *FlashClient) GetAlerts() ([]Alert, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get alerts: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get alerts, got status code %d", res.StatusCode())
 	}
 

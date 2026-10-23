@@ -29,7 +29,7 @@ func NewRandomName(prefix string, n int) string {
 		b[i] = chars[rand.Intn(len(chars))]
 	}
 
-	return fmt.Sprintf("%s_%s", prefix, string(b))
+	return fmt.Sprintf("%s-%s", prefix, string(b))
 }
 
 func TestHelper(t *testing.T) {

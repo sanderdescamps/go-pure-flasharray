@@ -9,7 +9,7 @@ import (
 
 func TestVolumeGroups(t *testing.T) {
 	client, teardown := setupTestClient(t)
-	t.Cleanup(teardown)
+	t.Cleanup(func() { teardown(t) })
 
 	t.Run("volume_group_list", func(t *testing.T) {
 		vgroups, err := client.GetVolumeGroups()
@@ -26,7 +26,7 @@ func TestVolumeGroups(t *testing.T) {
 	t.Run("volume_group_create", func(t *testing.T) {
 		volumeGroupPost := flashclient.VolumeGroupPost{
 			QoS: &flashclient.Qos{
-				BandwidthLimit: toPtr[int64](2000),
+				BandwidthLimit: new(2 * BYTES_IN_GIB),
 			},
 		}
 		name := NewRandomName("volume-group", 8)
@@ -100,7 +100,7 @@ func TestVolumeGroups(t *testing.T) {
 		if err == nil {
 			t.Fatalf("Expected error when getting non-existent volume group, got nil")
 		}
-		t.Logf("Got expected error for non-existent volume group ID: %v", err)
+		t.Logf("Expected error for non-existent volume group ID: %v", err)
 	})
 
 	t.Run("volume_group_get_by_name_not_found", func(t *testing.T) {
@@ -112,7 +112,7 @@ func TestVolumeGroups(t *testing.T) {
 	})
 
 	t.Run("volume_group_member_add_remove", func(t *testing.T) {
-		vGroupName := NewRandomName("volume_group", 8)
+		vGroupName := NewRandomName("volume-group", 8)
 		volumeGroup, err := client.CreateVolumeGroup(vGroupName, flashclient.VolumeGroupPost{})
 		if err != nil {
 			t.Fatalf("Failed to create volume group: %v", err)

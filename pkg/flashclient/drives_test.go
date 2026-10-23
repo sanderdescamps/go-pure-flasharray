@@ -6,7 +6,7 @@ import (
 
 func TestDrives(t *testing.T) {
 	client, teardown := setupTestClient(t)
-	t.Cleanup(teardown)
+	t.Cleanup(func() { teardown(t) })
 
 	t.Run("drives_list", func(t *testing.T) {
 		drives, err := client.GetDrives()

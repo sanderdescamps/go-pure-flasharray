@@ -2,7 +2,6 @@ package flashclient
 
 import (
 	"fmt"
-	"net/http"
 	"strings"
 )
 
@@ -38,7 +37,10 @@ func (fa *FlashClient) GetConnections() ([]Connection, error) {
 		Get(uri)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get connections: %v", err)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get connections: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get connections, got status code %d", res.StatusCode())
 	}
 
@@ -67,7 +69,10 @@ func (fa *FlashClient) GetConnectionsWithFilter(filter ...Filter) ([]Connection,
 	res, err := req.Get(uri)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get connections: %v", err)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get connections: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get connections, got status code %d", res.StatusCode())
 	}
 
@@ -90,7 +95,10 @@ func (fa *FlashClient) CreateHostConnections(hostNames []string, volumeIds []str
 		Post(uri)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create connection: %v", err)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to create connection: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to create connection, got status code %d", res.StatusCode())
 	}
 
@@ -113,7 +121,10 @@ func (fa *FlashClient) CreateHostGroupConnections(hostGroupNames []string, volum
 		Post(uri)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create connection: %v", err)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to create connection: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to create connection, got status code %d", res.StatusCode())
 	}
 
@@ -133,7 +144,10 @@ func (fa *FlashClient) DeleteHostConnections(hostNames []string, volumeIds []str
 		Delete(uri)
 	if err != nil {
 		return fmt.Errorf("failed to delete connection: %v", err)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return fmt.Errorf("failed to delete connection: %w", PureErrorResponse)
+		}
 		return fmt.Errorf("failed to delete connection, got status code %d", res.StatusCode())
 	}
 
@@ -153,7 +167,10 @@ func (fa *FlashClient) DeleteHostGroupConnections(hostGroupNames []string, volum
 		Delete(uri)
 	if err != nil {
 		return fmt.Errorf("failed to delete connection: %v", err)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return fmt.Errorf("failed to delete connection: %w", PureErrorResponse)
+		}
 		return fmt.Errorf("failed to delete connection, got status code %d", res.StatusCode())
 	}
 

@@ -8,7 +8,7 @@ import (
 
 func TestHostGroups(t *testing.T) {
 	client, teardown := setupTestClient(t)
-	t.Cleanup(teardown)
+	t.Cleanup(func() { teardown(t) })
 
 	t.Run("host_groups_list", func(t *testing.T) {
 		hostGroups, err := client.GetHostGroups()

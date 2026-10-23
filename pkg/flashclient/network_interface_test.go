@@ -6,7 +6,7 @@ import (
 
 func TestNetworkInterfaces(t *testing.T) {
 	client, teardown := setupTestClient(t)
-	t.Cleanup(teardown)
+	t.Cleanup(func() { teardown(t) })
 
 	t.Run("network_interfaces_1", func(t *testing.T) {
 		interfaces, err := client.GetNetworkInterfaces()

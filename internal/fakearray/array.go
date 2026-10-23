@@ -481,14 +481,13 @@ func NewArrayFromClient(client *flashclient.FlashClient, arrayOptions ...ArrayOp
 func CorrectMissingReferences(array *Array) error {
 	// Validate Volumes
 	for _, volume := range array.Volumes {
-		if volume.VolumeGroup != nil {
-			if volume.VolumeGroup.Id == "" {
-				volume.VolumeGroup = nil
-			} else if _, err := array.GetVolumeGroup(volume.VolumeGroup.Id); err != nil {
-				newVGroup := NewVolumeGroup(volume.VolumeGroup.Name, nil)
-				array.AddVolumeGroup(*newVGroup)
-			}
+		if volume.VolumeGroup.Id == "" {
+			volume.VolumeGroup = flashclient.VolumeGroupShort{}
+		} else if _, err := array.GetVolumeGroup(volume.VolumeGroup.Id); err != nil {
+			newVGroup := NewVolumeGroup(volume.VolumeGroup.Name, nil)
+			array.AddVolumeGroup(*newVGroup)
 		}
+
 	}
 
 	for _, host := range array.Hosts {

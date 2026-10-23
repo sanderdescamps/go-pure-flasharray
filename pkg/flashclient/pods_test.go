@@ -8,13 +8,13 @@ import (
 
 func TestPods(t *testing.T) {
 	client, teardown := setupTestClient(t)
-	t.Cleanup(teardown)
+	t.Cleanup(func() { teardown(t) })
 
 	t.Run("pods_create", func(t *testing.T) {
 		name := NewRandomName("pod", 8)
 
 		pod, err := client.CreatePod(name, flashclient.PodPostBody{
-			QuotaLimit: toPtr[int64](2000),
+			QuotaLimit: new(4 * BYTES_IN_MIB),
 		})
 		if err != nil {
 			t.Fatalf("Failed to create pod: %v", err)

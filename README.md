@@ -214,6 +214,10 @@ The `export` command connects to a live FlashArray and dumps its state to a dire
 Tests use the mock server automatically when no real array environment variables are set.
 
 ```bash
+export PUREFA_TEST_ENDPOINT="https://pure-test.example.com"
+export PUREFA_TEST_API_TOKEN="****"
+export PUREFA_TEST_INSECURE=true
+
 go test ./...
 ```
 

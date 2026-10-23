@@ -8,12 +8,12 @@ import (
 
 func TestProtectionGroupSnapshots(t *testing.T) {
 	client, teardown := setupTestClient(t)
-	t.Cleanup(teardown)
+	t.Cleanup(func() { teardown(t) })
 
 	t.Run("protection_group_snapshot_lifecycle", func(t *testing.T) {
-		pgName := NewRandomName("pg", 8)
 
 		// Create a protection group to snapshot
+		pgName := NewRandomName("pg", 8)
 		t.Logf("Creating protection group %q", pgName)
 		pg, err := client.CreateProtectionGroup(pgName)
 		if err != nil {
@@ -28,6 +28,23 @@ func TestProtectionGroupSnapshots(t *testing.T) {
 			}
 		})
 		t.Logf("Protection group created: Name=%s, ID=%s", pg.Name, pg.Id)
+
+		volumeName := NewRandomName("volume", 8)
+		t.Logf("Creating volume %q", volumeName)
+		volume, err := client.CreateVolume(volumeName, flashclient.VolumePost{Provisioned: 5 * BYTES_IN_GIB})
+		if err != nil {
+			t.Fatalf("failed to create volume: %v", err)
+		}
+		t.Cleanup(func() {
+			client.DestroyVolume(volume.Id)
+			client.EradicateVolume(volume.Id)
+		})
+
+		// Add the volume to the protection group
+		t.Logf("Adding volume %q to protection group %q", volumeName, pgName)
+		if err := client.AddVolumeToProtectionGroup(pg.Id, volume.Id); err != nil {
+			t.Fatalf("failed to add volume %q to protection group %q: %v", volumeName, pgName, err)
+		}
 
 		// Create a snapshot of the protection group
 		snap, err := client.CreateProtectionGroupSnapshot(pg.Id, flashclient.ProtectionGroupSnapshotPostBody{})

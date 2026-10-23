@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
@@ -17,10 +18,8 @@ const (
 )
 
 func init() {
-	if os.Getenv("PUREFA_TEST_ENDPOINT") == "" {
+	if os.Getenv("PUREFA_TEST_ENDPOINT") == "" && os.Getenv("PUREFA_TEST_API_TOKEN") == "" {
 		os.Setenv("PUREFA_TEST_ENDPOINT", DEFAULT_API_ENDPOINT)
-	}
-	if os.Getenv("PUREFA_TEST_API_TOKEN") == "" {
 		os.Setenv("PUREFA_TEST_API_TOKEN", DEFAULT_API_TOKEN)
 	}
 }
@@ -87,7 +86,7 @@ func parseEndpoint(endpoint string) (string, int, error) {
 	return host, portInt, nil
 }
 
-func setupTestClient(t *testing.T) (*flashclient.FlashClient, func()) {
+func newTestClient(t *testing.T) *flashclient.FlashClient {
 	endpoint, apiToken, cfg := readEnvs(t)
 
 	client, err := flashclient.NewFlashClient(endpoint, apiToken, cfg)
@@ -95,12 +94,47 @@ func setupTestClient(t *testing.T) (*flashclient.FlashClient, func()) {
 		t.Fatalf("Failed to create new REST client: %v", err)
 	}
 
-	return client, func() {
-		err := client.Close()
-		if err != nil {
-			t.Fatalf("Failed to close client, got %v", err)
+	return client
+}
+
+var testClientSingleton = ClientSingleton{
+	lock: &sync.Mutex{},
+}
+
+type ClientSingleton struct {
+	client  *flashclient.FlashClient
+	counter int
+	lock    *sync.Mutex
+}
+
+func (cs *ClientSingleton) GetClient(t *testing.T) (*flashclient.FlashClient, func(t *testing.T)) {
+	cs.lock.Lock()
+	defer cs.lock.Unlock()
+
+	if cs.client == nil {
+		cs.client = newTestClient(t)
+	}
+	cs.counter++
+	return cs.client, func(t2 *testing.T) {
+		cs.lock.Lock()
+		defer cs.lock.Unlock()
+
+		if cs.counter > 0 {
+			cs.counter--
+		}
+
+		if cs.counter == 0 && cs.client != nil {
+			err := cs.client.Close()
+			if err != nil {
+				t2.Fatalf("Failed to close client, got %v\n", err)
+			}
+			cs.client = nil
 		}
 	}
+}
+
+func setupTestClient(t *testing.T) (*flashclient.FlashClient, func(t *testing.T)) {
+	return testClientSingleton.GetClient(t)
 }
 
 func TestNewRestClient(t *testing.T) {

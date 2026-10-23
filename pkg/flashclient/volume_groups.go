@@ -19,15 +19,15 @@ type VolumeGroupShort struct {
 }
 
 type VolumeGroupPost struct {
-	PriorityAdjustment *PriorityAdjustment `json:"priority_adjustment"`
-	QoS                *Qos                `json:"qos"`
+	PriorityAdjustment *PriorityAdjustment `json:"priority_adjustment,omitempty"`
+	QoS                *Qos                `json:"qos,omitempty"`
 }
 
 type VolumeGroupPatch struct {
-	Name               *string             `json:"name"`
-	Destroyed          *bool               `json:"destroyed"`
-	PriorityAdjustment *PriorityAdjustment `json:"priority_adjustment"`
-	QoS                *Qos                `json:"qos"`
+	Name               *string             `json:"name,omitempty"`
+	Destroyed          *bool               `json:"destroyed,omitempty"`
+	PriorityAdjustment *PriorityAdjustment `json:"priority_adjustment,omitempty"`
+	QoS                *Qos                `json:"qos,omitempty"`
 }
 
 type VolumeGroupMember struct {
@@ -48,7 +48,10 @@ func (fa *FlashClient) GetVolumeGroups() ([]VolumeGroup, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get volume groups: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get volume groups, got status code %d", res.StatusCode())
 	}
 	return result.Items, nil
@@ -70,7 +73,10 @@ func (fa *FlashClient) GetVolumeGroup(id string) (*VolumeGroup, error) {
 		return nil, err
 	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
 		return nil, fmt.Errorf("volume group with ID %s not found: %w", id, ErrNotFound)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get volume groups: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get volume groups, got status code %d", res.StatusCode())
 	}
 	return &result.Items[0], nil
@@ -92,7 +98,10 @@ func (fa *FlashClient) GetVolumeGroupByName(name string) (*VolumeGroup, error) {
 		return nil, err
 	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
 		return nil, fmt.Errorf("volume group with name %s not found: %w", name, ErrNotFound)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get volume groups: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get volume groups, got status code %d", res.StatusCode())
 	}
 
@@ -114,7 +123,10 @@ func (fa *FlashClient) CreateVolumeGroup(name string, vGroupPost VolumeGroupPost
 		Post(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to create volume group: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to create volume group, got status code %d", res.StatusCode())
 	}
 
@@ -139,7 +151,10 @@ func (fa *FlashClient) UpdateVolumeGroup(id string, vGroupPatch VolumeGroupPatch
 		Patch(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to update volume group: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to update volume group, got status code %d", res.StatusCode())
 	}
 	if len(result.Items) == 0 {
@@ -168,7 +183,10 @@ func (fa *FlashClient) EradicateVolumeGroup(id string) error {
 		Delete(uri)
 	if err != nil {
 		return err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return fmt.Errorf("failed to eradicate volume group: %w", PureErrorResponse)
+		}
 		return fmt.Errorf("failed to eradicate volume group, got status code %d", res.StatusCode())
 	}
 	return nil
@@ -188,7 +206,10 @@ func (fa *FlashClient) GetVolumeGroupMembers(id string) ([]VolumeGroupMember, er
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get volume group members: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get volume group members, got status code %d", res.StatusCode())
 	}
 	return result.Items, nil

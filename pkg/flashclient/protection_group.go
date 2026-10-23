@@ -153,7 +153,10 @@ func (fa *FlashClient) GetProtectionGroups() ([]ProtectionGroup, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get protection groups: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get protection groups, got status code %d", res.StatusCode())
 	}
 
@@ -176,7 +179,10 @@ func (fa *FlashClient) GetProtectionGroup(id string) (*ProtectionGroup, error) {
 		return nil, err
 	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
 		return nil, fmt.Errorf("protection group with id %s not found: %w", id, ErrNotFound)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get protection groups: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get protection groups, got status code %d", res.StatusCode())
 	}
 
@@ -199,7 +205,10 @@ func (fa *FlashClient) GetProtectionGroupByName(name string) (*ProtectionGroup, 
 		return nil, err
 	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
 		return nil, fmt.Errorf("protection group with name %s not found: %w", name, ErrNotFound)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get protection groups: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get protection groups, got status code %d", res.StatusCode())
 	}
 
@@ -220,7 +229,10 @@ func (fa *FlashClient) CreateProtectionGroup(name string) (*ProtectionGroup, err
 		Post(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to create protection group: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to create protection group, got status code %d", res.StatusCode())
 	}
 	if len(result.Items) == 0 {
@@ -245,7 +257,10 @@ func (fa *FlashClient) UpdateProtectionGroup(id string, patch ProtectionGroupPat
 		Patch(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to update protection group: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to update protection group, got status code %d", res.StatusCode())
 	}
 	if len(result.Items) == 0 {
@@ -276,8 +291,11 @@ func (fa *FlashClient) EradicateProtectionGroup(id string) error {
 		Delete(uri)
 	if err != nil {
 		return err
-	} else if res.StatusCode() != http.StatusOK {
-		return fmt.Errorf("failed to eradicate protection group, got status code %d", res.StatusCode())
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return fmt.Errorf("failed to eradicate protection group with ID %s: %w", id, PureErrorResponse)
+		}
+		return fmt.Errorf("failed to eradicate protection group with ID %s, got status code %d", id, res.StatusCode())
 	}
 
 	return nil
@@ -296,7 +314,10 @@ func (fa *FlashClient) GetAllProtectionGroupHostMembers() ([]ProtectionGroupHost
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get protection group host members: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get protection group host members, got status code %d", res.StatusCode())
 	}
 
@@ -317,7 +338,10 @@ func (fa *FlashClient) GetProtectionGroupHostMembers(pgId string) ([]ProtectionG
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get protection group host members: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get protection group host members, got status code %d", res.StatusCode())
 	}
 
@@ -337,7 +361,10 @@ func (fa *FlashClient) AddHostToProtectionGroup(pgId string, hostName string) er
 		Post(uri)
 	if err != nil {
 		return err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return fmt.Errorf("failed to add host to protection group: %w", PureErrorResponse)
+		}
 		return fmt.Errorf("failed to add host to protection group, got status code %d", res.StatusCode())
 	}
 
@@ -357,7 +384,10 @@ func (fa *FlashClient) RemoveHostFromProtectionGroup(pgId string, hostName strin
 		Delete(uri)
 	if err != nil {
 		return err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return fmt.Errorf("failed to remove host from protection group: %w", PureErrorResponse)
+		}
 		return fmt.Errorf("failed to remove host from protection group, got status code %d", res.StatusCode())
 	}
 
@@ -377,7 +407,10 @@ func (fa *FlashClient) GetAllProtectionGroupHostGroupMembers() ([]ProtectionGrou
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get protection group host group members: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get protection group host group members, got status code %d", res.StatusCode())
 	}
 
@@ -398,7 +431,10 @@ func (fa *FlashClient) GetProtectionGroupHostGroupMembers(pgId string) ([]Protec
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get protection group host group members: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get protection group host group members, got status code %d", res.StatusCode())
 	}
 
@@ -418,7 +454,10 @@ func (fa *FlashClient) AddHostGroupToProtectionGroup(pgId string, hostGroupName 
 		Post(uri)
 	if err != nil {
 		return err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return fmt.Errorf("failed to add host group to protection group: %w", PureErrorResponse)
+		}
 		return fmt.Errorf("failed to add host group to protection group, got status code %d", res.StatusCode())
 	}
 
@@ -438,7 +477,10 @@ func (fa *FlashClient) RemoveHostGroupFromProtectionGroup(pgId string, hostGroup
 		Delete(uri)
 	if err != nil {
 		return err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return fmt.Errorf("failed to remove host group from protection group: %w", PureErrorResponse)
+		}
 		return fmt.Errorf("failed to remove host group from protection group, got status code %d", res.StatusCode())
 	}
 
@@ -458,7 +500,10 @@ func (fa *FlashClient) GetAllProtectionGroupVolumeMembers() ([]ProtectionGroupVo
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get protection group volume members: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get protection group volume members, got status code %d", res.StatusCode())
 	}
 
@@ -479,7 +524,10 @@ func (fa *FlashClient) GetProtectionGroupVolumeMembers(pgId string) ([]Protectio
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get protection group volume members: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get protection group volume members, got status code %d", res.StatusCode())
 	}
 
@@ -499,7 +547,10 @@ func (fa *FlashClient) AddVolumeToProtectionGroup(pgId string, volumeId string) 
 		Post(uri)
 	if err != nil {
 		return err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return fmt.Errorf("failed to add volume to protection group: %w", PureErrorResponse)
+		}
 		return fmt.Errorf("failed to add volume to protection group, got status code %d", res.StatusCode())
 	}
 
@@ -519,7 +570,10 @@ func (fa *FlashClient) RemoveVolumeFromProtectionGroup(pgId string, volumeId str
 		Delete(uri)
 	if err != nil {
 		return err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return fmt.Errorf("failed to remove volume from protection group: %w", PureErrorResponse)
+		}
 		return fmt.Errorf("failed to remove volume from protection group, got status code %d", res.StatusCode())
 	}
 

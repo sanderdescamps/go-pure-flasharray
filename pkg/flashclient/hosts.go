@@ -116,7 +116,10 @@ func (fa *FlashClient) GetHosts() ([]Host, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get hosts: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get hosts, got status code %d", res.StatusCode())
 	}
 
@@ -139,7 +142,10 @@ func (fa *FlashClient) GetHost(name string) (*Host, error) {
 		return nil, err
 	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
 		return nil, fmt.Errorf("host with name %s not found: %w", name, ErrNotFound)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get hosts: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get hosts, got status code %d", res.StatusCode())
 	}
 
@@ -160,7 +166,10 @@ func (fa *FlashClient) CreateHost(name string, body HostPostBody) (*Host, error)
 		Post("/hosts")
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to create host %s: %w", name, PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to create host %s, got status code %d", name, res.StatusCode())
 	}
 
@@ -182,7 +191,10 @@ func (fa *FlashClient) DeleteHost(name string) error {
 		Delete("/hosts")
 	if err != nil {
 		return err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return fmt.Errorf("failed to delete host %s: %w", name, PureErrorResponse)
+		}
 		return fmt.Errorf("failed to delete host %s, got status code %d", name, res.StatusCode())
 	}
 
@@ -203,7 +215,10 @@ func (fa *FlashClient) UpdateHost(name string, body HostPatchBody) (*Host, error
 		Patch("/hosts")
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to update host %s: %w", name, PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to update host %s, got status code %d", name, res.StatusCode())
 	}
 

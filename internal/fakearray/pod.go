@@ -19,7 +19,7 @@ func NewPodPost(name string, podPost flashclient.PodPostBody) flashclient.Pod {
 		newPod.FailoverPreferences = podPost.FailoverPreferences
 	}
 	if podPost.QuotaLimit != nil {
-		newPod.QuotaLimit = *podPost.QuotaLimit
+		newPod.QuotaLimit = podPost.QuotaLimit
 	}
 
 	if podPost.Source != nil {
@@ -27,6 +27,16 @@ func NewPodPost(name string, podPost flashclient.PodPostBody) flashclient.Pod {
 	}
 
 	return newPod
+}
+
+func validatePod(pod flashclient.Pod) error {
+	if pod.Name == "" {
+		return NewPureError("pod name cannot be empty", "")
+	}
+	if pod.QuotaLimit != nil && (*pod.QuotaLimit < 1*BYTES_IN_MIB || *pod.QuotaLimit > 4*BYTES_IN_PIB) {
+		return NewPureError("pod quota limit must be between 1 MiB and 4 PiB", "")
+	}
+	return nil
 }
 
 func (array *Array) GetPod(id string) (*flashclient.Pod, error) {
@@ -100,10 +110,10 @@ func (array *Array) UpdatePod(id string, patch flashclient.PodPatchBody) (*flash
 				pod.Destroyed = *patch.Destroyed
 			}
 			if patch.Mediator != nil {
-				pod.Mediator = *patch.Mediator
+				pod.Mediator = patch.Mediator
 			}
 			if patch.RequestedPromotionState != nil {
-				pod.RequestedPromotionState = *patch.RequestedPromotionState
+				pod.RequestedPromotionState = patch.RequestedPromotionState
 			}
 			array.Pods[i] = pod
 			return pod, nil

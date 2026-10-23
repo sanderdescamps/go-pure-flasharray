@@ -2,7 +2,6 @@ package flashclient
 
 import (
 	"fmt"
-	"net/http"
 )
 
 type Hardware struct {
@@ -33,8 +32,10 @@ func (fa *FlashClient) GetHardware() ([]Hardware, error) {
 		Get(uri)
 	if err != nil {
 		return nil, err
-	}
-	if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get hardware: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get hardware, got status code %d", res.StatusCode())
 	}
 	return result.Items, nil

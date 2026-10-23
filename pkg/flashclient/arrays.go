@@ -2,7 +2,6 @@ package flashclient
 
 import (
 	"fmt"
-	"net/http"
 )
 
 type Array struct {
@@ -51,8 +50,8 @@ type DataAtRest struct {
 }
 
 type EradicationConfig struct {
-	EradicationDelay  int    `json:"eradication_delay"`
-	ManualEradication string `json:"manual_eradication"`
+	EradicationDelay  *int    `json:"eradication_delay,omitempty"`
+	ManualEradication *string `json:"manual_eradication"`
 }
 
 func (fa *FlashClient) GetArrays() ([]Array, error) {
@@ -68,7 +67,10 @@ func (fa *FlashClient) GetArrays() ([]Array, error) {
 		Get(uri)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get arrays: %v", err)
-	} else if res.StatusCode() != http.StatusOK {
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get arrays: %w", PureErrorResponse)
+		}
 		return nil, fmt.Errorf("failed to get arrays, got status code %d", res.StatusCode())
 	}
 

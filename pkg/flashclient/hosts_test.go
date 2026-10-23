@@ -10,7 +10,7 @@ import (
 
 func TestHosts(t *testing.T) {
 	client, teardown := setupTestClient(t)
-	t.Cleanup(teardown)
+	t.Cleanup(func() { teardown(t) })
 
 	t.Run("host_list", func(t *testing.T) {
 		hosts, err := client.GetHosts()
