@@ -55,7 +55,7 @@ func validVolumeGroupName(name string) error {
 	for i := 0; i < len(name); i++ {
 		char := name[i]
 		if !isAlphanumeric(char) && char != '-' {
-			return fmt.Errorf("volume group name may contain only letters, numbers, and hyphens")
+			return fmt.Errorf("volume group name may contain only letters, numbers and hyphens")
 		}
 		if isLetter(char) || isOneOf(char, "-") {
 			hasLetterOrHyphen = true
