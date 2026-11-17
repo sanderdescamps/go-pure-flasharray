@@ -146,7 +146,7 @@ func NewFlashClient(endpoint string, apitoken string, config ...ClientConfig) (*
 	apiVersion := ""
 	if apiVersions, err := GetAPISupportedVersions(endpoint, cfg.Insecure); err != nil {
 		return nil, fmt.Errorf("failed to get supported API versions: %w", err)
-	} else if strings.EqualFold(cfg.ApiVersion, "latest") {
+	} else if strings.EqualFold(cfg.ApiVersion, "latest") || cfg.ApiVersion == "" {
 		apiVersion = apiVersions.Latest()
 	} else if !apiVersions.Contains(cfg.ApiVersion) {
 		return nil, fmt.Errorf("API version %s is not supported by the FlashArray, supported versions are: %v", cfg.ApiVersion, apiVersions)
