@@ -183,6 +183,12 @@ func (array *Array) CreateHostGroupConnection(hostGroupName string, volumeId str
 		connections = append(connections, &connection)
 	}
 
+	for _, connection := range connections {
+		if _, err := array.AddConnection(*connection); err != nil {
+			return nil, err
+		}
+	}
+
 	return connections, nil
 }
 

@@ -32,11 +32,6 @@ func NewVolume(name string, volumePost flashclient.VolumePost) flashclient.Volum
 		qos = *volumePost.QoS
 	}
 
-	provisioned := int64(1) * BYTES_IN_MIB
-	if volumePost.Provisioned != 0 {
-		provisioned = volumePost.Provisioned
-	}
-
 	newVolume := flashclient.Volume{
 		VolumeShort: flashclient.VolumeShort{
 			FixedReference: flashclient.FixedReference{
@@ -51,7 +46,7 @@ func NewVolume(name string, volumePost flashclient.VolumePost) flashclient.Volum
 		Created:                 time.Now().UnixMilli(),
 		HostEncryptionKeyStatus: "none",
 		PriorityAdjustment:      priorityAdjustment,
-		Provisioned:             provisioned,
+		Provisioned:             volumePost.Provisioned,
 		QoS:                     qos,
 		Serial:                  NewVolumeSerial(),
 		Space:                   flashclient.Space{},
@@ -91,7 +86,16 @@ func validateVolume(volume *flashclient.Volume) error {
 		return fmt.Errorf("volume name is empty")
 	}
 
-	if err := validVolumeName(volume.Name); err != nil {
+	groupName, volumeName := splitVolumeName(volume.Name)
+	if groupName != "" {
+		if err := validVolumeGroupName(groupName); err != nil {
+			return err
+		}
+		if groupName != volume.VolumeGroup.Name {
+			return fmt.Errorf("volume group name mismatch: expected %s, got %s", volume.VolumeGroup.Name, groupName)
+		}
+	}
+	if err := validVolumeName(volumeName); err != nil {
 		return err
 	}
 
@@ -158,24 +162,31 @@ func splitVolumeName(name string) (string, string) {
 }
 
 func (array *Array) AddVolume(volume flashclient.Volume) (*flashclient.Volume, error) {
-	if err := validVolumeName(volume.Name); err != nil {
-		return nil, err
-	}
-
-	if _, err := array.GetVolumeByName(volume.Name); err == nil {
-		return nil, fmt.Errorf("volume with name %s already exists: %w", volume.Name, ErrAlreadyExists)
+	originalName := volume.Name
+	groupName, volumeName := splitVolumeName(volume.Name)
+	if groupName != "" {
+		if err := validVolumeGroupName(groupName); err != nil {
+			return nil, err
+		}
+		volume.Name = volumeName
 	}
 	if volume.Id == "" {
 		volume.Id = uuid.New().String()
 	}
+	if err := validateVolume(&volume); err != nil {
+		return nil, err
+	}
+	volume.Name = originalName
+	if _, err := array.GetVolumeByName(volume.Name); err == nil {
+		return nil, fmt.Errorf("volume with name %s already exists: %w", volume.Name, ErrAlreadyExists)
+	}
 
-	volumeGroupName, _ := splitVolumeName(volume.Name)
-	if volumeGroupName != "" {
-		volumeGroup, err := array.GetVolumeGroupByName(volumeGroupName)
+	if groupName != "" {
+		volumeGroup, err := array.GetVolumeGroupByName(groupName)
 		if errors.Is(err, ErrNotFound) {
-			return nil, fmt.Errorf("volume group with name %s does not exist: %w", volumeGroupName, ErrNotFound)
+			return nil, fmt.Errorf("volume group with name %s does not exist: %w", groupName, ErrNotFound)
 		} else if err != nil {
-			return nil, fmt.Errorf("failed to get volume group by name %s: %v", volumeGroupName, err)
+			return nil, fmt.Errorf("failed to get volume group by name %s: %v", groupName, err)
 		}
 
 		volume.VolumeGroup = volumeGroup.VolumeGroupShort
@@ -215,7 +226,7 @@ func (array *Array) UpdateVolume(id string, volumePatch flashclient.VolumePatch)
 	}
 	for i := range array.Volumes {
 		if array.Volumes[i].Id == id {
-			updatedVolume := array.Volumes[i]
+			updatedVolume := *array.Volumes[i]
 			if volumePatch.Name != nil {
 				if err := validVolumeName(*volumePatch.Name); err != nil {
 					return nil, err
@@ -242,14 +253,14 @@ func (array *Array) UpdateVolume(id string, volumePatch flashclient.VolumePatch)
 			if volumePatch.QoS != nil {
 				if volumePatch.QoS.IopsLimit != nil {
 					if *volumePatch.QoS.IopsLimit < 0 {
-						volumePatch.QoS.IopsLimit = nil
+						updatedVolume.QoS.IopsLimit = nil
 					} else {
 						updatedVolume.QoS.IopsLimit = volumePatch.QoS.IopsLimit
 					}
 				}
 				if volumePatch.QoS.BandwidthLimit != nil {
 					if *volumePatch.QoS.BandwidthLimit < 0 {
-						volumePatch.QoS.BandwidthLimit = nil
+						updatedVolume.QoS.BandwidthLimit = nil
 					} else {
 						updatedVolume.QoS.BandwidthLimit = volumePatch.QoS.BandwidthLimit
 					}
@@ -285,12 +296,12 @@ func (array *Array) UpdateVolume(id string, volumePatch flashclient.VolumePatch)
 				}
 			}
 
-			if err := validateVolume(updatedVolume); err != nil {
+			if err := validateVolume(&updatedVolume); err != nil {
 				return nil, err
 			}
-			array.Volumes[i] = updatedVolume
+			array.Volumes[i] = &updatedVolume
 
-			return updatedVolume, nil
+			return &updatedVolume, nil
 		}
 	}
 

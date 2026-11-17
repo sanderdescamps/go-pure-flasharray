@@ -76,3 +76,13 @@ func (fa *FlashClient) GetArrays() ([]Array, error) {
 
 	return result.Items, nil
 }
+
+func (fa *FlashClient) GetArray() (*Array, error) {
+	arrays, err := fa.GetArrays()
+	if err != nil {
+		return nil, err
+	} else if len(arrays) == 0 {
+		return nil, ErrNotFound
+	}
+	return &arrays[0], nil
+}
