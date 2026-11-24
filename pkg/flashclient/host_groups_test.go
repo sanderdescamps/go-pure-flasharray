@@ -1,6 +1,7 @@
 package flashclient_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
@@ -11,7 +12,7 @@ func TestHostGroups(t *testing.T) {
 	t.Cleanup(func() { teardown(t) })
 
 	t.Run("host_groups_list", func(t *testing.T) {
-		hostGroups, err := client.GetHostGroups()
+		hostGroups, err := client.GetHostGroups(context.Background())
 		if err != nil {
 			t.Fatalf("Failed to get host groups: %v", err)
 		}
@@ -24,13 +25,13 @@ func TestHostGroups(t *testing.T) {
 
 	t.Run("host_group_update_rename", func(t *testing.T) {
 		name := NewRandomName("hostgroup", 8)
-		hostGroup, err := client.CreateHostGroup(name)
+		hostGroup, err := client.CreateHostGroup(context.Background(), name)
 		if err != nil {
 			t.Fatalf("Failed to create host group: %v", err)
 		}
 
 		newName := NewRandomName("hostgroup", 8)
-		hostGroup, err = client.UpdateHostGroup(name, flashclient.HostGroupPatchBody{Name: newName})
+		hostGroup, err = client.UpdateHostGroup(context.Background(), name, flashclient.HostGroupPatchBody{Name: newName})
 		if err != nil {
 			t.Fatalf("Failed to rename host group: %v", err)
 		}
@@ -40,7 +41,7 @@ func TestHostGroups(t *testing.T) {
 		}
 		t.Logf("Host group renamed successfully: %s -> %s", name, hostGroup.Name)
 
-		retrieved, err := client.GetHostGroup(newName)
+		retrieved, err := client.GetHostGroup(context.Background(), newName)
 		if err != nil {
 			t.Fatalf("Failed to get host group by new name: %v", err)
 		}
@@ -48,12 +49,12 @@ func TestHostGroups(t *testing.T) {
 			t.Errorf("Expected host group name %s, got %s", newName, retrieved.Name)
 		}
 
-		_, err = client.GetHostGroup(name)
+		_, err = client.GetHostGroup(context.Background(), name)
 		if err == nil {
 			t.Errorf("Expected error when getting host group by old name %s after rename, got nil", name)
 		}
 
-		err = client.DeleteHostGroup(newName)
+		err = client.DeleteHostGroup(context.Background(), newName)
 		if err != nil {
 			t.Fatalf("Failed to delete host group by new name: %v", err)
 		}
@@ -62,16 +63,16 @@ func TestHostGroups(t *testing.T) {
 
 	t.Run("host_groups_create", func(t *testing.T) {
 		name := NewRandomName("hostgroup", 8)
-		hostGroup, err := client.CreateHostGroup(name)
+		hostGroup, err := client.CreateHostGroup(context.Background(), name)
 		if err != nil {
 			t.Fatalf("Failed to create host group: %v", err)
 		} else if hostGroup.Name != name {
 			t.Fatalf("Expected host group name %s, got %s", name, hostGroup.Name)
 		}
-		t.Cleanup(func() { client.DeleteHostGroup(name) })
+		t.Cleanup(func() { client.DeleteHostGroup(context.Background(), name) })
 		t.Logf("Host group created successfully: name=%s", hostGroup.Name)
 
-		hostGroup, err = client.GetHostGroup(name)
+		hostGroup, err = client.GetHostGroup(context.Background(), name)
 		if err != nil {
 			t.Fatalf("Failed to get host group by name: %v", err)
 		} else if hostGroup.Name != name {
@@ -79,7 +80,7 @@ func TestHostGroups(t *testing.T) {
 		}
 		t.Logf("Host group retrieved successfully by name: name=%s", hostGroup.Name)
 
-		err = client.DeleteHostGroup(name)
+		err = client.DeleteHostGroup(context.Background(), name)
 		if err != nil {
 			t.Fatalf("Failed to delete host group by name: %v", err)
 		}
@@ -88,21 +89,21 @@ func TestHostGroups(t *testing.T) {
 
 	t.Run("host_group_members", func(t *testing.T) {
 		hostName := NewRandomName("host", 8)
-		host, err := client.CreateHost(hostName, flashclient.HostPostBody{})
+		host, err := client.CreateHost(context.Background(), hostName, flashclient.HostPostBody{})
 		if err != nil {
 			t.Fatalf("Failed to create host: %v", err)
 		}
 		t.Logf("Host created successfully: name=%s", host.Name)
 
 		groupName := NewRandomName("hostgroup", 8)
-		hostGroup, err := client.CreateHostGroup(groupName)
+		hostGroup, err := client.CreateHostGroup(context.Background(), groupName)
 		if err != nil {
 			t.Fatalf("Failed to create host group: %v", err)
 		}
 		t.Logf("Host group created successfully: name=%s", hostGroup.Name)
 
 		//add member to host group
-		members, err := client.AddHostGroupMembers(hostGroup.Name, []string{host.Name})
+		members, err := client.AddHostGroupMembers(context.Background(), hostGroup.Name, []string{host.Name})
 		if err != nil {
 			t.Fatalf("Failed to add host to host group: %v", err)
 		}
@@ -112,7 +113,7 @@ func TestHostGroups(t *testing.T) {
 		t.Logf("Host %s added to host group %s", host.Name, hostGroup.Name)
 
 		// check membership
-		members, err = client.GetHostGroupMembers(hostGroup.Name)
+		members, err = client.GetHostGroupMembers(context.Background(), hostGroup.Name)
 		if err != nil {
 			t.Fatalf("Failed to get host group members: %v", err)
 		}
@@ -129,7 +130,7 @@ func TestHostGroups(t *testing.T) {
 		t.Logf("Host %s confirmed as member of host group %s", host.Name, hostGroup.Name)
 
 		// remove member from host group
-		err = client.DeleteHostGroupMembers(groupName, []string{hostName})
+		err = client.DeleteHostGroupMembers(context.Background(), groupName, []string{hostName})
 		if err != nil {
 			t.Fatalf("Failed to remove host from host group: %v", err)
 		}
@@ -137,7 +138,7 @@ func TestHostGroups(t *testing.T) {
 
 		// check membership after removal
 		members, err = client.GetHostGroupMembersWithFilter(
-			flashclient.WithGroupNames(groupName),
+			context.Background(), flashclient.WithGroupNames(groupName),
 			flashclient.WithHostNames(hostName),
 		)
 		if err != nil {
@@ -151,13 +152,13 @@ func TestHostGroups(t *testing.T) {
 		t.Logf("Host %s confirmed no longer a member of host group %s", hostName, groupName)
 
 		//cleanup
-		err = client.DeleteHost(hostName)
+		err = client.DeleteHost(context.Background(), hostName)
 		if err != nil {
 			t.Fatalf("Failed to delete host: %v", err)
 		}
 		t.Logf("Host %s deleted successfully", hostName)
 
-		err = client.DeleteHostGroup(groupName)
+		err = client.DeleteHostGroup(context.Background(), groupName)
 		if err != nil {
 			t.Fatalf("Failed to delete host group: %v", err)
 		}
@@ -165,7 +166,7 @@ func TestHostGroups(t *testing.T) {
 	})
 
 	t.Run("host_group_get_not_found", func(t *testing.T) {
-		_, err := client.GetHostGroup("non-existent-host-group-name")
+		_, err := client.GetHostGroup(context.Background(), "non-existent-host-group-name")
 		if err == nil {
 			t.Fatalf("Expected error when getting non-existent host group, got nil")
 		}

@@ -14,7 +14,7 @@ func (f *QueryParams) AddParam(key string, values ...string) {
 	})
 }
 
-func (f *QueryParams) GetParam(key string, values ...string) (string, bool) {
+func (f *QueryParams) GetParam(key string) (string, bool) {
 	for _, option := range *f {
 		if option.Key == key {
 			return strings.Join(option.Values, ","), true

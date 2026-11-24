@@ -1,6 +1,7 @@
 package flashclient
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 )
@@ -50,90 +51,94 @@ type ProtectionGroupSnapshotPatchBody struct {
 	EradicationConfig *ProtectionGroupEradicationConfig `json:"eradication_config,omitempty"`
 }
 
-func (fa *FlashClient) GetProtectionGroupSnapshots() ([]ProtectionGroupSnapshot, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetProtectionGroupSnapshots(ctx context.Context) ([]ProtectionGroupSnapshot, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-group-snapshots"
 	result := Results[ProtectionGroupSnapshot]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
 		return nil, err
 	} else if res.IsError() {
 		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
-			return nil, fmt.Errorf("failed to get protection groups: %w", PureErrorResponse)
+			return nil, fmt.Errorf("failed to get protection group snapshots: %w", PureErrorResponse)
 		}
-		return nil, fmt.Errorf("failed to get protection groups, got status code %d", res.StatusCode())
+		return nil, fmt.Errorf("failed to get protection group snapshots, got status code %d", res.StatusCode())
 	}
 
 	return result.Items, nil
 }
 
-func (fa *FlashClient) GetProtectionGroupSnapshot(id string) (*ProtectionGroupSnapshot, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetProtectionGroupSnapshot(ctx context.Context, id string) (*ProtectionGroupSnapshot, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-group-snapshots"
 	result := Results[ProtectionGroupSnapshot]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		SetQueryParam("ids", id).
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+	} else if res.StatusCode() == http.StatusNotFound {
 		return nil, fmt.Errorf("protection group snapshot with ID %s not found: %w", id, ErrNotFound)
 	} else if res.IsError() {
 		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
 			return nil, fmt.Errorf("failed to get protection group snapshot with ID %s: %w", id, PureErrorResponse)
 		}
 		return nil, fmt.Errorf("failed to get protection group snapshot with ID %s, got status code %d", id, res.StatusCode())
+	} else if len(result.Items) < 1 {
+		return nil, fmt.Errorf("protection group snapshot with ID %s not found: %w", id, ErrNotFound)
 	}
 
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) GetProtectionGroupSnapshotByName(name string) (*ProtectionGroupSnapshot, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetProtectionGroupSnapshotByName(ctx context.Context, name string) (*ProtectionGroupSnapshot, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-group-snapshots"
 	result := Results[ProtectionGroupSnapshot]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		SetQueryParam("names", name).
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+	} else if res.StatusCode() == http.StatusNotFound {
 		return nil, fmt.Errorf("protection group snapshot with name %s not found: %w", name, ErrNotFound)
 	} else if res.IsError() {
 		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
 			return nil, fmt.Errorf("failed to get protection group snapshot with name %s: %w", name, PureErrorResponse)
 		}
 		return nil, fmt.Errorf("failed to get protection group snapshot with name %s, got status code %d", name, res.StatusCode())
+	} else if len(result.Items) < 1 {
+		return nil, fmt.Errorf("protection group snapshot with name %s not found: %w", name, ErrNotFound)
 	}
 
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) GetProtectionGroupSnapshotsForSource(pgId string) ([]ProtectionGroupSnapshot, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetProtectionGroupSnapshotsForSource(ctx context.Context, pgId string) ([]ProtectionGroupSnapshot, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-group-snapshots"
 	result := Results[ProtectionGroupSnapshot]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		SetQueryParam("source_ids", pgId).
 		Get(uri)
@@ -149,15 +154,15 @@ func (fa *FlashClient) GetProtectionGroupSnapshotsForSource(pgId string) ([]Prot
 	return result.Items, nil
 }
 
-func (fa *FlashClient) CreateProtectionGroupSnapshot(pgId string, body ProtectionGroupSnapshotPostBody) (*ProtectionGroupSnapshot, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) CreateProtectionGroupSnapshot(ctx context.Context, pgId string, body ProtectionGroupSnapshotPostBody) (*ProtectionGroupSnapshot, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-group-snapshots"
 	result := Results[ProtectionGroupSnapshot]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		SetQueryParam("source_ids", pgId).
 		SetBody(body).
@@ -178,15 +183,15 @@ func (fa *FlashClient) CreateProtectionGroupSnapshot(pgId string, body Protectio
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) UpdateProtectionGroupSnapshot(snapId string, body ProtectionGroupSnapshotPatchBody) (*ProtectionGroupSnapshot, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) UpdateProtectionGroupSnapshot(ctx context.Context, snapId string, body ProtectionGroupSnapshotPatchBody) (*ProtectionGroupSnapshot, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-group-snapshots"
 	result := Results[ProtectionGroupSnapshot]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		SetQueryParam("ids", snapId).
 		SetBody(body).
@@ -207,23 +212,23 @@ func (fa *FlashClient) UpdateProtectionGroupSnapshot(snapId string, body Protect
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) DestroyProtectionGroupSnapshot(snapId string) error {
-	_, err := fa.UpdateProtectionGroupSnapshot(snapId, ProtectionGroupSnapshotPatchBody{Destroyed: toPtr(true)})
+func (fa *FlashClient) DestroyProtectionGroupSnapshot(ctx context.Context, snapId string) error {
+	_, err := fa.UpdateProtectionGroupSnapshot(ctx, snapId, ProtectionGroupSnapshotPatchBody{Destroyed: toPtr(true)})
 	if err != nil {
-		return fmt.Errorf("failed to destroy protection group snapshot: %v", err)
+		return fmt.Errorf("failed to destroy protection group snapshot: %w", err)
 	}
 
 	return nil
 }
 
-func (fa *FlashClient) EradicateProtectionGroupSnapshot(snapId string) error {
-	err := fa.RefreshSession()
+func (fa *FlashClient) EradicateProtectionGroupSnapshot(ctx context.Context, snapId string) error {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to refresh session: %v", err)
+		return fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-group-snapshots"
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("ids", snapId).
 		Delete(uri)
 	if err != nil {

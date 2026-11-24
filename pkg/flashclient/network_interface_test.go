@@ -1,6 +1,7 @@
 package flashclient_test
 
 import (
+	"context"
 	"testing"
 )
 
@@ -9,7 +10,7 @@ func TestNetworkInterfaces(t *testing.T) {
 	t.Cleanup(func() { teardown(t) })
 
 	t.Run("network_interfaces_1", func(t *testing.T) {
-		interfaces, err := client.GetNetworkInterfaces()
+		interfaces, err := client.GetNetworkInterfaces(context.Background())
 		if err != nil {
 			t.Fatalf("Failed to get network interfaces: %v", err)
 		}

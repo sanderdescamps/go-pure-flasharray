@@ -2,13 +2,6 @@
 # https://github.com/github/gitignore/blob/main/community/Golang/Go.AllowList.gitignore
 #
 
-# Ignore all files with no extension, but not directories (aka binaries, build artifacts, etc.s)
-*
-!*.*
-!.*
-!*/
-
-
 # Binaries for programs and plugins
 *.exe
 *.exe~

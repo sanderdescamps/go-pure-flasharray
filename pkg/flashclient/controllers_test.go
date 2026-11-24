@@ -1,6 +1,7 @@
 package flashclient_test
 
 import (
+	"context"
 	"testing"
 )
 
@@ -9,7 +10,7 @@ func TestControllers(t *testing.T) {
 	t.Cleanup(func() { teardown(t) })
 
 	t.Run("controller_list", func(t *testing.T) {
-		controllers, err := client.GetControllers()
+		controllers, err := client.GetControllers(context.Background())
 		if err != nil {
 			t.Fatalf("Failed to get controllers: %v", err)
 		}

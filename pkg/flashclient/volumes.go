@@ -1,6 +1,7 @@
 package flashclient
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -17,15 +18,18 @@ type Qos struct {
 // Custom JSON marshal is required to encode negative limits as empty strings. This allows to disable the limit by setting a negative value.
 func (qos Qos) MarshalJSON() ([]byte, error) {
 	encodeLimit := func(limit *int64) any {
-		if limit != nil && *limit < 0 {
+		if limit == nil {
+			return nil
+		}
+		if *limit < 0 {
 			return ""
 		}
-		return limit
+		return *limit
 	}
 
 	return json.Marshal(struct {
-		BandwidthLimit any `json:"bandwidth_limit"`
-		IopsLimit      any `json:"iops_limit"`
+		BandwidthLimit any `json:"bandwidth_limit,omitempty"`
+		IopsLimit      any `json:"iops_limit,omitempty"`
 	}{
 		BandwidthLimit: encodeLimit(qos.BandwidthLimit),
 		IopsLimit:      encodeLimit(qos.IopsLimit),
@@ -139,22 +143,21 @@ type VolumePost struct {
 	Provisioned        int64               `json:"provisioned,omitempty"`
 	QoS                *Qos                `json:"qos,omitempty"`
 	// The type of volume. Values include `protocol_endpoint` and `regular`.
-	Source               *Source                `json:"source,omitempty"`
-	Overwrite            *bool                  `json:"-"`
-	SubType              string                 `json:"subtype,omitempty"`
-	Tags                 []*Tag                 `json:"tags,omitempty"`
-	AddToPromotionGroups []ProtectionGroupShort `json:"add_to_promotion_group,omitempty"`
+	Source    *Source `json:"source,omitempty"`
+	Overwrite *bool   `json:"-"`
+	SubType   string  `json:"subtype,omitempty"`
+	Tags      []*Tag  `json:"tags,omitempty"`
 }
 
-func (fa *FlashClient) GetVolumes() ([]Volume, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetVolumes(ctx context.Context) ([]Volume, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/volumes"
 	result := Results[Volume]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
@@ -169,20 +172,22 @@ func (fa *FlashClient) GetVolumes() ([]Volume, error) {
 	return result.Items, nil
 }
 
-func (fa *FlashClient) GetVolume(id string) (*Volume, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetVolume(ctx context.Context, id string) (*Volume, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/volumes"
 	result := Results[Volume]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("ids", id).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
 		return nil, err
+	} else if res.StatusCode() == http.StatusNotFound {
+		return nil, fmt.Errorf("volume with ID %s not found: %w", id, ErrNotFound)
 	} else if res.IsError() {
 		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
 			return nil, fmt.Errorf("failed to get volumes: %w", PureErrorResponse)
@@ -191,46 +196,48 @@ func (fa *FlashClient) GetVolume(id string) (*Volume, error) {
 	}
 
 	if len(result.Items) == 0 {
-		return nil, fmt.Errorf("volume with ID %s not found", id)
+		return nil, fmt.Errorf("volume with ID %s not found: %w", id, ErrNotFound)
 	}
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) GetVolumeByName(name string) (*Volume, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetVolumeByName(ctx context.Context, name string) (*Volume, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/volumes"
 	result := Results[Volume]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("names", name).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+	} else if res.StatusCode() == http.StatusNotFound {
 		return nil, fmt.Errorf("volume with name %s not found: %w", name, ErrNotFound)
 	} else if res.IsError() {
 		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
 			return nil, fmt.Errorf("failed to get volumes: %w", PureErrorResponse)
 		}
 		return nil, fmt.Errorf("failed to get volumes, got status code %d", res.StatusCode())
+	} else if len(result.Items) < 1 {
+		return nil, fmt.Errorf("volume with name %s not found: %w", name, ErrNotFound)
 	}
 
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) UpdateVolume(id string, volumePatch VolumePatch) (*Volume, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) UpdateVolume(ctx context.Context, id string, volumePatch VolumePatch) (*Volume, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/volumes"
 	result := Results[Volume]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("ids", id).
 		SetBody(&volumePatch).
 		SetResult(&result).
@@ -254,15 +261,15 @@ func (fa *FlashClient) UpdateVolume(id string, volumePatch VolumePatch) (*Volume
 //
 // To add the volume to a volume group, use "{volume-group}/{volume}" as the name, where {volume-group} is the name of
 // the volume group and {volume} the name of the new volume. Make sure the volume group already exists before creating the volume.
-func (fa *FlashClient) CreateVolume(name string, volumePost VolumePost) (*Volume, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) CreateVolume(ctx context.Context, name string, volumePost VolumePost) (*Volume, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/volumes"
 	result := Results[Volume]{}
-	req := fa.RestClient.R().
+	req := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("names", name).
 		SetBody(&volumePost).
 		SetResult(&result)
@@ -290,14 +297,14 @@ func (fa *FlashClient) CreateVolume(name string, volumePost VolumePost) (*Volume
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) EradicateVolume(id string) error {
-	err := fa.RefreshSession()
+func (fa *FlashClient) EradicateVolume(ctx context.Context, id string) error {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to refresh session: %v", err)
+		return fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/volumes"
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("ids", id).
 		Delete(uri)
 	if err != nil {
@@ -312,8 +319,8 @@ func (fa *FlashClient) EradicateVolume(id string) error {
 	return nil
 }
 
-func (fa *FlashClient) DestroyVolume(id string) error {
-	_, err := fa.UpdateVolume(id, VolumePatch{
+func (fa *FlashClient) DestroyVolume(ctx context.Context, id string) error {
+	_, err := fa.UpdateVolume(ctx, id, VolumePatch{
 		Destroyed: new(true),
 	})
 

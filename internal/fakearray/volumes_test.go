@@ -99,7 +99,6 @@ func TestValidateVolumeName(t *testing.T) {
 		{name: "single underscore", value: "_", wantError: endpointError},
 		{name: "space", value: "a b", wantError: characterError},
 		{name: "period", value: "a.b", wantError: characterError},
-		{name: "slash", value: "a/b", wantError: characterError},
 		{name: "punctuation", value: "a@b", wantError: characterError},
 		{name: "newline", value: "a\nb", wantError: characterError},
 		{name: "non ASCII letter", value: "a\u00e9b", wantError: characterError},

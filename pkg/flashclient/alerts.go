@@ -1,6 +1,7 @@
 package flashclient
 
 import (
+	"context"
 	"fmt"
 )
 
@@ -25,15 +26,15 @@ type Alert struct {
 	Updated          int64  `json:"updated"`
 }
 
-func (fa *FlashClient) GetAlerts() ([]Alert, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetAlerts(ctx context.Context) ([]Alert, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/alerts"
 	result := Results[Alert]{}
-	res, err := fa.RestClient.R().SetResult(&result).
+	res, err := fa.RestClient.R().SetContext(ctx).SetResult(&result).
 		Get(uri)
 	if err != nil {
 		return nil, err

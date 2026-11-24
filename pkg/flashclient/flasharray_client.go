@@ -1,6 +1,7 @@
 package flashclient
 
 import (
+	"context"
 	"crypto/tls"
 	"fmt"
 	"net/http"
@@ -42,22 +43,16 @@ func (t *Token) ExpiresSoon() bool {
 	return time.Until(t.Expires) < 30*time.Second
 }
 
-func (fa *FlashClient) RefreshSession() error {
+func (fa *FlashClient) RefreshSession(ctx context.Context) error {
 	fa.tokenLock.Lock()
 	defer fa.tokenLock.Unlock()
 	if fa.xAuthToken == nil || fa.xAuthToken.ExpiresSoon() {
 		// Get new token
-		type ResponseBody struct {
-			Items []struct {
-				Username string `json:"username"`
-			} `json:"items"`
-		}
-		// result := new(ResponseBody)
-
 		res, err := resty.New().
 			SetBaseURL(fa.endPoint + "/api/" + fa.apiVersion).
 			SetTransport(&http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: fa.insecure}}).
 			R().
+			SetContext(ctx).
 			SetHeaders(map[string]string{
 				"Content-Type": "application/json",
 				"Accept":       "application/json",
@@ -67,7 +62,10 @@ func (fa *FlashClient) RefreshSession() error {
 			// SetResult(&result).
 			Post("/login")
 		if err != nil {
-			return fmt.Errorf("failed to login, error: %v, response: %s", err, res.String())
+			if res != nil {
+				return fmt.Errorf("failed to login, error: %w, response: %s", err, res.String())
+			}
+			return fmt.Errorf("failed to login, error: %w", err)
 		} else if res.IsError() {
 			return fmt.Errorf("failed to login, status code: %d, response: %s", res.StatusCode(), res.String())
 		}
@@ -81,12 +79,36 @@ func (fa *FlashClient) RefreshSession() error {
 			Token:   xAuthToken,
 			Expires: time.Now().Add(time.Duration(5) * time.Minute),
 		}
-		fa.RestClient.SetHeader("x-auth-token", fa.xAuthToken.Token)
 	}
 	return nil
 }
 
-func GetAPISupportedVersions(endpoint string, insecure bool) (ApiVersions, error) {
+func (fa *FlashClient) requestAuthToken(ctx context.Context) (string, error) {
+	if err := fa.RefreshSession(ctx); err != nil {
+		return "", err
+	}
+
+	fa.tokenLock.Lock()
+	defer fa.tokenLock.Unlock()
+	if fa.xAuthToken == nil {
+		return "", fmt.Errorf("session token is unavailable after refresh")
+	}
+	return fa.xAuthToken.Token, nil
+}
+
+func (fa *FlashClient) invalidateSessionToken(token string) {
+	if token == "" {
+		return
+	}
+
+	fa.tokenLock.Lock()
+	defer fa.tokenLock.Unlock()
+	if fa.xAuthToken != nil && fa.xAuthToken.Token == token {
+		fa.xAuthToken = nil
+	}
+}
+
+func GetAPISupportedVersions(ctx context.Context, endpoint string, insecure bool) (ApiVersions, error) {
 	endpoint = CleanURI(endpoint)
 
 	type ResponseBody struct {
@@ -97,6 +119,7 @@ func GetAPISupportedVersions(endpoint string, insecure bool) (ApiVersions, error
 
 	result := new(ResponseBody)
 	res, err := client.R().
+		SetContext(ctx).
 		SetResult(&result).
 		Get(endpoint + "/api/api_version")
 	if err != nil {
@@ -109,8 +132,8 @@ func GetAPISupportedVersions(endpoint string, insecure bool) (ApiVersions, error
 	return result.Versions, nil
 }
 
-func (fa *FlashClient) GetVersions() (ApiVersions, error) {
-	return GetAPISupportedVersions(fa.endPoint, fa.insecure)
+func (fa *FlashClient) GetVersions(ctx context.Context) (ApiVersions, error) {
+	return GetAPISupportedVersions(ctx, fa.endPoint, fa.insecure)
 }
 
 type ClientConfig struct {
@@ -144,7 +167,9 @@ func NewFlashClient(endpoint string, apitoken string, config ...ClientConfig) (*
 	endpoint = CleanURI(endpoint)
 
 	apiVersion := ""
-	if apiVersions, err := GetAPISupportedVersions(endpoint, cfg.Insecure); err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if apiVersions, err := GetAPISupportedVersions(ctx, endpoint, cfg.Insecure); err != nil {
 		return nil, fmt.Errorf("failed to get supported API versions: %w", err)
 	} else if strings.EqualFold(cfg.ApiVersion, "latest") || cfg.ApiVersion == "" {
 		apiVersion = apiVersions.Latest()
@@ -181,25 +206,43 @@ func NewFlashClient(endpoint string, apitoken string, config ...ClientConfig) (*
 		RestClient: client,
 		insecure:   cfg.Insecure,
 	}
+	client.OnBeforeRequest(func(_ *resty.Client, request *resty.Request) error {
+		token, err := fa.requestAuthToken(request.Context())
+		if err != nil {
+			return fmt.Errorf("failed to refresh session: %w", err)
+		}
+		request.SetHeader("x-auth-token", token)
+		return nil
+	})
+	client.SetRetryCount(1).
+		SetRetryWaitTime(0).
+		AddRetryCondition(func(response *resty.Response, err error) bool {
+			return err == nil && response != nil && response.StatusCode() == http.StatusUnauthorized
+		}).
+		AddRetryHook(func(response *resty.Response, _ error) {
+			if response != nil && response.Request != nil {
+				fa.invalidateSessionToken(response.Request.Header.Get("x-auth-token"))
+			}
+		})
 
 	return fa, nil
 }
 
-func (fa *FlashClient) Close() error {
+func (fa *FlashClient) Close(ctx context.Context) error {
 	fa.tokenLock.Lock()
-	defer fa.tokenLock.Unlock()
 	if fa.xAuthToken == nil {
+		fa.tokenLock.Unlock()
 		return nil
 	}
-	resp, err := fa.RestClient.R().
-		SetHeader("X-Request-ID", fa.xRequestID).
-		SetHeader("x-auth-token", fa.xAuthToken.Token).
-		Post("/logout")
+	fa.tokenLock.Unlock()
+
+	resp, err := fa.RestClient.R().SetContext(ctx).Post("/logout")
 	if err != nil {
 		return fmt.Errorf("failed to logout: %w", err)
 	}
 	if resp.StatusCode() != http.StatusOK {
 		return fmt.Errorf("failed to logout, status code: %d, response: %s", resp.StatusCode(), resp.String())
 	}
+	fa.invalidateSessionToken(resp.Request.Header.Get("x-auth-token"))
 	return nil
 }

@@ -1,6 +1,7 @@
 package flashclient
 
 import (
+	"context"
 	"fmt"
 	"strings"
 )
@@ -24,15 +25,15 @@ type ConnectionPostBody struct {
 	ProtocolEndpoint *ProtocolEndpoint `json:"protocol_endpoint,omitempty"`
 }
 
-func (fa *FlashClient) GetConnections() ([]Connection, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetConnections(ctx context.Context) ([]Connection, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/connections"
 	result := Results[Connection]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
@@ -47,15 +48,15 @@ func (fa *FlashClient) GetConnections() ([]Connection, error) {
 	return result.Items, nil
 }
 
-func (fa *FlashClient) GetConnectionsWithFilter(filter ...Filter) ([]Connection, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetConnectionsWithFilter(ctx context.Context, filter ...Filter) ([]Connection, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/connections"
 	result := Results[Connection]{}
-	req := fa.RestClient.R().
+	req := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result)
 	if len(filter) > 0 {
 		f := &QueryParams{}
@@ -79,15 +80,15 @@ func (fa *FlashClient) GetConnectionsWithFilter(filter ...Filter) ([]Connection,
 	return result.Items, nil
 }
 
-func (fa *FlashClient) CreateHostConnections(hostNames []string, volumeIds []string, post ConnectionPostBody) ([]Connection, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) CreateHostConnections(ctx context.Context, hostNames []string, volumeIds []string, post ConnectionPostBody) ([]Connection, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/connections"
 	result := Results[Connection]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetBody(post).
 		SetQueryParam("host_names", strings.Join(hostNames, ",")).
 		SetQueryParam("volume_ids", strings.Join(volumeIds, ",")).
@@ -105,15 +106,15 @@ func (fa *FlashClient) CreateHostConnections(hostNames []string, volumeIds []str
 	return result.Items, nil
 }
 
-func (fa *FlashClient) CreateHostGroupConnections(hostGroupNames []string, volumeIds []string, post ConnectionPostBody) ([]Connection, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) CreateHostGroupConnections(ctx context.Context, hostGroupNames []string, volumeIds []string, post ConnectionPostBody) ([]Connection, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/connections"
 	result := Results[Connection]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetBody(post).
 		SetQueryParam("host_group_names", strings.Join(hostGroupNames, ",")).
 		SetQueryParam("volume_ids", strings.Join(volumeIds, ",")).
@@ -131,14 +132,14 @@ func (fa *FlashClient) CreateHostGroupConnections(hostGroupNames []string, volum
 	return result.Items, nil
 }
 
-func (fa *FlashClient) DeleteHostConnections(hostNames []string, volumeIds []string) error {
-	err := fa.RefreshSession()
+func (fa *FlashClient) DeleteHostConnections(ctx context.Context, hostNames []string, volumeIds []string) error {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to refresh session: %v", err)
+		return fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/connections"
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("host_names", strings.Join(hostNames, ",")).
 		SetQueryParam("volume_ids", strings.Join(volumeIds, ",")).
 		Delete(uri)
@@ -154,14 +155,14 @@ func (fa *FlashClient) DeleteHostConnections(hostNames []string, volumeIds []str
 	return nil
 }
 
-func (fa *FlashClient) DeleteHostGroupConnections(hostGroupNames []string, volumeIds []string) error {
-	err := fa.RefreshSession()
+func (fa *FlashClient) DeleteHostGroupConnections(ctx context.Context, hostGroupNames []string, volumeIds []string) error {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to refresh session: %v", err)
+		return fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/connections"
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("host_group_names", strings.Join(hostGroupNames, ",")).
 		SetQueryParam("volume_ids", strings.Join(volumeIds, ",")).
 		Delete(uri)

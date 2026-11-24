@@ -1,6 +1,7 @@
 package flashclient
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 )
@@ -42,19 +43,19 @@ type PodPatchBody struct {
 }
 
 type PodShort struct {
-	Id   string `json:"id"`
-	Name string `json:"name"`
+	Id   string `json:"id,omitempty"`
+	Name string `json:"name,omitempty"`
 }
 
-func (fa *FlashClient) GetPods() ([]Pod, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetPods(ctx context.Context) ([]Pod, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/pods"
 	result := Results[Pod]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
@@ -69,67 +70,71 @@ func (fa *FlashClient) GetPods() ([]Pod, error) {
 	return result.Items, nil
 }
 
-func (fa *FlashClient) GetPod(id string) (*Pod, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetPod(ctx context.Context, id string) (*Pod, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/pods"
 	result := Results[Pod]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("ids", id).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+	} else if res.StatusCode() == http.StatusNotFound {
 		return nil, fmt.Errorf("pod with ID %s not found: %w", id, ErrNotFound)
 	} else if res.IsError() {
 		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
 			return nil, fmt.Errorf("failed to get pod with ID %s: %w", id, PureErrorResponse)
 		}
 		return nil, fmt.Errorf("failed to get pod with ID %s, got status code %d", id, res.StatusCode())
+	} else if len(result.Items) < 1 {
+		return nil, fmt.Errorf("pod with ID %s not found: %w", id, ErrNotFound)
 	}
 
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) GetPodByName(name string) (*Pod, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetPodByName(ctx context.Context, name string) (*Pod, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/pods"
 	result := Results[Pod]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("names", name).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+	} else if res.StatusCode() == http.StatusNotFound {
 		return nil, fmt.Errorf("pod with name %s not found: %w", name, ErrNotFound)
 	} else if res.IsError() {
 		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
 			return nil, fmt.Errorf("failed to get pod with name %s: %w", name, PureErrorResponse)
 		}
 		return nil, fmt.Errorf("failed to get pod with name %s, got status code %d", name, res.StatusCode())
+	} else if len(result.Items) < 1 {
+		return nil, fmt.Errorf("pod with name %s not found: %w", name, ErrNotFound)
 	}
 
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) CreatePod(name string, podPost PodPostBody) (*Pod, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) CreatePod(ctx context.Context, name string, podPost PodPostBody) (*Pod, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/pods"
 	result := Results[Pod]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("names", name).
 		SetBody(podPost).
 		SetResult(&result).
@@ -149,15 +154,15 @@ func (fa *FlashClient) CreatePod(name string, podPost PodPostBody) (*Pod, error)
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) UpdatePod(id string, podPatch PodPatchBody) (*Pod, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) UpdatePod(ctx context.Context, id string, podPatch PodPatchBody) (*Pod, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/pods"
 	result := Results[Pod]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("ids", id).
 		SetBody(podPatch).
 		SetResult(&result).
@@ -177,21 +182,21 @@ func (fa *FlashClient) UpdatePod(id string, podPatch PodPatchBody) (*Pod, error)
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) DestroyPod(id string) error {
-	_, err := fa.UpdatePod(id, PodPatchBody{
+func (fa *FlashClient) DestroyPod(ctx context.Context, id string) error {
+	_, err := fa.UpdatePod(ctx, id, PodPatchBody{
 		Destroyed: toPtr(true),
 	})
 	return err
 }
 
-func (fa *FlashClient) EradicatePod(id string) error {
-	err := fa.RefreshSession()
+func (fa *FlashClient) EradicatePod(ctx context.Context, id string) error {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to refresh session: %v", err)
+		return fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/pods"
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("ids", id).
 		Delete(uri)
 	if err != nil {

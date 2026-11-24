@@ -1,6 +1,7 @@
 package flashclient_test
 
 import (
+	"context"
 	"testing"
 )
 
@@ -9,7 +10,7 @@ func TestAlerts(t *testing.T) {
 	t.Cleanup(func() { teardown(t) })
 
 	t.Run("alerts_list", func(t *testing.T) {
-		alerts, err := client.GetAlerts()
+		alerts, err := client.GetAlerts(context.Background())
 		if err != nil {
 			t.Fatalf("Failed to get alerts: %v", err)
 		}

@@ -1,6 +1,7 @@
 package flashclient
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 )
@@ -140,15 +141,15 @@ type ProtectionGroupVolumeMember struct {
 	Member  VolumeShort          `json:"member"`
 }
 
-func (fa *FlashClient) GetProtectionGroups() ([]ProtectionGroup, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetProtectionGroups(ctx context.Context) ([]ProtectionGroup, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups"
 	result := Results[ProtectionGroup]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
@@ -163,67 +164,71 @@ func (fa *FlashClient) GetProtectionGroups() ([]ProtectionGroup, error) {
 	return result.Items, nil
 }
 
-func (fa *FlashClient) GetProtectionGroup(id string) (*ProtectionGroup, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetProtectionGroup(ctx context.Context, id string) (*ProtectionGroup, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups"
 	result := Results[ProtectionGroup]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		SetQueryParam("ids", id).
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+	} else if res.StatusCode() == http.StatusNotFound {
 		return nil, fmt.Errorf("protection group with id %s not found: %w", id, ErrNotFound)
 	} else if res.IsError() {
 		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
 			return nil, fmt.Errorf("failed to get protection groups: %w", PureErrorResponse)
 		}
 		return nil, fmt.Errorf("failed to get protection groups, got status code %d", res.StatusCode())
+	} else if len(result.Items) < 1 {
+		return nil, fmt.Errorf("protection group with id %s not found: %w", id, ErrNotFound)
 	}
 
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) GetProtectionGroupByName(name string) (*ProtectionGroup, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetProtectionGroupByName(ctx context.Context, name string) (*ProtectionGroup, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups"
 	result := Results[ProtectionGroup]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		SetQueryParam("names", name).
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+	} else if res.StatusCode() == http.StatusNotFound {
 		return nil, fmt.Errorf("protection group with name %s not found: %w", name, ErrNotFound)
 	} else if res.IsError() {
 		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
 			return nil, fmt.Errorf("failed to get protection groups: %w", PureErrorResponse)
 		}
 		return nil, fmt.Errorf("failed to get protection groups, got status code %d", res.StatusCode())
+	} else if len(result.Items) < 1 {
+		return nil, fmt.Errorf("protection group with name %s not found: %w", name, ErrNotFound)
 	}
 
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) CreateProtectionGroup(name string) (*ProtectionGroup, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) CreateProtectionGroup(ctx context.Context, name string) (*ProtectionGroup, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups"
 	result := Results[ProtectionGroup]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("names", name).
 		SetResult(&result).
 		Post(uri)
@@ -242,15 +247,15 @@ func (fa *FlashClient) CreateProtectionGroup(name string) (*ProtectionGroup, err
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) UpdateProtectionGroup(id string, patch ProtectionGroupPatchBody) (*ProtectionGroup, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) UpdateProtectionGroup(ctx context.Context, id string, patch ProtectionGroupPatchBody) (*ProtectionGroup, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups"
 	result := Results[ProtectionGroup]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetBody(patch).
 		SetQueryParam("ids", id).
 		SetResult(&result).
@@ -270,23 +275,23 @@ func (fa *FlashClient) UpdateProtectionGroup(id string, patch ProtectionGroupPat
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) DestroyProtectionGroup(id string) error {
-	_, err := fa.UpdateProtectionGroup(id, ProtectionGroupPatchBody{Destroyed: toPtr(true)})
+func (fa *FlashClient) DestroyProtectionGroup(ctx context.Context, id string) error {
+	_, err := fa.UpdateProtectionGroup(ctx, id, ProtectionGroupPatchBody{Destroyed: toPtr(true)})
 	if err != nil {
-		return fmt.Errorf("failed to destroy protection group: %v", err)
+		return fmt.Errorf("failed to destroy protection group: %w", err)
 	}
 
 	return nil
 }
 
-func (fa *FlashClient) EradicateProtectionGroup(id string) error {
-	err := fa.RefreshSession()
+func (fa *FlashClient) EradicateProtectionGroup(ctx context.Context, id string) error {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to refresh session: %v", err)
+		return fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups"
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("ids", id).
 		Delete(uri)
 	if err != nil {
@@ -301,15 +306,15 @@ func (fa *FlashClient) EradicateProtectionGroup(id string) error {
 	return nil
 }
 
-func (fa *FlashClient) GetAllProtectionGroupHostMembers() ([]ProtectionGroupHostMember, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetAllProtectionGroupHostMembers(ctx context.Context) ([]ProtectionGroupHostMember, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups/hosts"
 	result := Results[ProtectionGroupHostMember]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
@@ -324,15 +329,15 @@ func (fa *FlashClient) GetAllProtectionGroupHostMembers() ([]ProtectionGroupHost
 	return result.Items, nil
 }
 
-func (fa *FlashClient) GetProtectionGroupHostMembers(pgId string) ([]ProtectionGroupHostMember, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetProtectionGroupHostMembers(ctx context.Context, pgId string) ([]ProtectionGroupHostMember, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups/hosts"
 	result := Results[ProtectionGroupHostMember]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		SetQueryParam("group_ids", pgId).
 		Get(uri)
@@ -348,14 +353,14 @@ func (fa *FlashClient) GetProtectionGroupHostMembers(pgId string) ([]ProtectionG
 	return result.Items, nil
 }
 
-func (fa *FlashClient) AddHostToProtectionGroup(pgId string, hostName string) error {
-	err := fa.RefreshSession()
+func (fa *FlashClient) AddHostToProtectionGroup(ctx context.Context, pgId string, hostName string) error {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to refresh session: %v", err)
+		return fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups/hosts"
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("group_ids", pgId).
 		SetQueryParam("member_names", hostName).
 		Post(uri)
@@ -371,14 +376,14 @@ func (fa *FlashClient) AddHostToProtectionGroup(pgId string, hostName string) er
 	return nil
 }
 
-func (fa *FlashClient) RemoveHostFromProtectionGroup(pgId string, hostName string) error {
-	err := fa.RefreshSession()
+func (fa *FlashClient) RemoveHostFromProtectionGroup(ctx context.Context, pgId string, hostName string) error {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to refresh session: %v", err)
+		return fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups/hosts"
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("group_ids", pgId).
 		SetQueryParam("member_names", hostName).
 		Delete(uri)
@@ -394,15 +399,15 @@ func (fa *FlashClient) RemoveHostFromProtectionGroup(pgId string, hostName strin
 	return nil
 }
 
-func (fa *FlashClient) GetAllProtectionGroupHostGroupMembers() ([]ProtectionGroupHostGroupMember, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetAllProtectionGroupHostGroupMembers(ctx context.Context) ([]ProtectionGroupHostGroupMember, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups/host-groups"
 	result := Results[ProtectionGroupHostGroupMember]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
@@ -417,15 +422,15 @@ func (fa *FlashClient) GetAllProtectionGroupHostGroupMembers() ([]ProtectionGrou
 	return result.Items, nil
 }
 
-func (fa *FlashClient) GetProtectionGroupHostGroupMembers(pgId string) ([]ProtectionGroupHostGroupMember, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetProtectionGroupHostGroupMembers(ctx context.Context, pgId string) ([]ProtectionGroupHostGroupMember, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups/host-groups"
 	result := Results[ProtectionGroupHostGroupMember]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		SetQueryParam("group_ids", pgId).
 		Get(uri)
@@ -441,14 +446,14 @@ func (fa *FlashClient) GetProtectionGroupHostGroupMembers(pgId string) ([]Protec
 	return result.Items, nil
 }
 
-func (fa *FlashClient) AddHostGroupToProtectionGroup(pgId string, hostGroupName string) error {
-	err := fa.RefreshSession()
+func (fa *FlashClient) AddHostGroupToProtectionGroup(ctx context.Context, pgId string, hostGroupName string) error {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to refresh session: %v", err)
+		return fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups/host-groups"
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("group_ids", pgId).
 		SetQueryParam("member_names", hostGroupName).
 		Post(uri)
@@ -464,14 +469,14 @@ func (fa *FlashClient) AddHostGroupToProtectionGroup(pgId string, hostGroupName 
 	return nil
 }
 
-func (fa *FlashClient) RemoveHostGroupFromProtectionGroup(pgId string, hostGroupName string) error {
-	err := fa.RefreshSession()
+func (fa *FlashClient) RemoveHostGroupFromProtectionGroup(ctx context.Context, pgId string, hostGroupName string) error {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to refresh session: %v", err)
+		return fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups/host-groups"
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("group_ids", pgId).
 		SetQueryParam("member_names", hostGroupName).
 		Delete(uri)
@@ -487,15 +492,15 @@ func (fa *FlashClient) RemoveHostGroupFromProtectionGroup(pgId string, hostGroup
 	return nil
 }
 
-func (fa *FlashClient) GetAllProtectionGroupVolumeMembers() ([]ProtectionGroupVolumeMember, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetAllProtectionGroupVolumeMembers(ctx context.Context) ([]ProtectionGroupVolumeMember, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups/volumes"
 	result := Results[ProtectionGroupVolumeMember]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
@@ -510,15 +515,15 @@ func (fa *FlashClient) GetAllProtectionGroupVolumeMembers() ([]ProtectionGroupVo
 	return result.Items, nil
 }
 
-func (fa *FlashClient) GetProtectionGroupVolumeMembers(pgId string) ([]ProtectionGroupVolumeMember, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetProtectionGroupVolumeMembers(ctx context.Context, pgId string) ([]ProtectionGroupVolumeMember, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups/volumes"
 	result := Results[ProtectionGroupVolumeMember]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		SetQueryParam("group_ids", pgId).
 		Get(uri)
@@ -534,14 +539,14 @@ func (fa *FlashClient) GetProtectionGroupVolumeMembers(pgId string) ([]Protectio
 	return result.Items, nil
 }
 
-func (fa *FlashClient) AddVolumeToProtectionGroup(pgId string, volumeId string) error {
-	err := fa.RefreshSession()
+func (fa *FlashClient) AddVolumeToProtectionGroup(ctx context.Context, pgId string, volumeId string) error {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to refresh session: %v", err)
+		return fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups/volumes"
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("group_ids", pgId).
 		SetQueryParam("member_ids", volumeId).
 		Post(uri)
@@ -557,14 +562,14 @@ func (fa *FlashClient) AddVolumeToProtectionGroup(pgId string, volumeId string) 
 	return nil
 }
 
-func (fa *FlashClient) RemoveVolumeFromProtectionGroup(pgId string, volumeId string) error {
-	err := fa.RefreshSession()
+func (fa *FlashClient) RemoveVolumeFromProtectionGroup(ctx context.Context, pgId string, volumeId string) error {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to refresh session: %v", err)
+		return fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/protection-groups/volumes"
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("group_ids", pgId).
 		SetQueryParam("member_ids", volumeId).
 		Delete(uri)

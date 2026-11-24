@@ -1,6 +1,7 @@
 package flashclient_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
@@ -12,7 +13,7 @@ func TestVolumeSnapshots(t *testing.T) {
 	t.Cleanup(func() { teardown(t) })
 
 	t.Run("volume_snapshot_list", func(t *testing.T) {
-		snapshots, err := client.GetVolumeSnapshots()
+		snapshots, err := client.GetVolumeSnapshots(context.Background())
 		if err != nil {
 			t.Fatalf("Failed to get volume snapshots: %v", err)
 		}
@@ -20,7 +21,7 @@ func TestVolumeSnapshots(t *testing.T) {
 	})
 
 	t.Run("volume_snapshot_lifecycle", func(t *testing.T) {
-		volume, err := client.CreateVolume(NewRandomName("volume", 8), flashclient.VolumePost{
+		volume, err := client.CreateVolume(context.Background(), NewRandomName("volume", 8), flashclient.VolumePost{
 			Provisioned: 5 * BYTES_IN_GIB,
 		})
 		if err != nil {
@@ -28,40 +29,40 @@ func TestVolumeSnapshots(t *testing.T) {
 		}
 
 		t.Cleanup(func() {
-			err := client.DestroyVolume(volume.Id)
+			err := client.DestroyVolume(context.Background(), volume.Id)
 			if err != nil {
 				t.Fatalf("Failed to delete volume: %v", err)
 			}
-			err = client.EradicateVolume(volume.Id)
+			err = client.EradicateVolume(context.Background(), volume.Id)
 			if err != nil {
 				t.Fatalf("Failed to eradicate volume: %v", err)
 			}
 		})
 
-		snapshots, err := client.GetVolumeSnapshotsForVolume(volume.Id)
+		snapshots, err := client.GetVolumeSnapshotsForVolume(context.Background(), volume.Id)
 		if err != nil {
 			t.Fatalf("Failed to get volume snapshots for volume %s: %v", volume.Id, err)
 		}
 		assert.Equal(t, 0, len(snapshots), "Expected no snapshots for newly created volume")
 
-		snap, err := client.CreateVolumeSnapshot(volume.Id, flashclient.VolumeSnapshotPostBody{})
+		snap, err := client.CreateVolumeSnapshot(context.Background(), volume.Id, flashclient.VolumeSnapshotPostBody{})
 		if err != nil {
 			t.Fatalf("Failed to create volume snapshot for volume %s: %v", volume.Id, err)
 		}
 		assert.Equal(t, volume.Id, snap.Source.Id, "Snapshot's source ID should match the original volume ID")
 
-		err = client.DestroyVolumeSnapshot(snap.Id)
+		err = client.DestroyVolumeSnapshot(context.Background(), snap.Id)
 		if err != nil {
 			t.Fatalf("Failed to destroy volume snapshot %s: %v", snap.Id, err)
 		}
-		err = client.EradicateVolumeSnapshot(snap.Id)
+		err = client.EradicateVolumeSnapshot(context.Background(), snap.Id)
 		if err != nil {
 			t.Fatalf("Failed to eradicate volume snapshot %s: %v", snap.Id, err)
 		}
 	})
 
 	t.Run("volume_snapshot_list_for_multiple_volumes", func(t *testing.T) {
-		volumes, err := client.GetVolumes()
+		volumes, err := client.GetVolumes(context.Background())
 		if err != nil {
 			t.Fatalf("Failed to get volumes: %v", err)
 		}
@@ -70,7 +71,7 @@ func TestVolumeSnapshots(t *testing.T) {
 		}
 
 		volumeIds := []string{volumes[0].Id, volumes[1].Id}
-		snapshots, err := client.GetVolumeSnapshotsForVolume(volumeIds...)
+		snapshots, err := client.GetVolumeSnapshotsForVolume(context.Background(), volumeIds...)
 		if err != nil {
 			t.Fatalf("Failed to get volume snapshots for volumes %v: %v", volumeIds, err)
 		}
@@ -79,7 +80,7 @@ func TestVolumeSnapshots(t *testing.T) {
 
 	t.Run("volume_snapshot_get_not_found", func(t *testing.T) {
 		nonExistentId := "00000000-0000-0000-0000-000000000000"
-		_, err := client.GetVolumeSnapshot(nonExistentId)
+		_, err := client.GetVolumeSnapshot(context.Background(), nonExistentId)
 		if err == nil {
 			t.Fatalf("Expected error when getting non-existent volume snapshot, got nil")
 		}
@@ -87,25 +88,25 @@ func TestVolumeSnapshots(t *testing.T) {
 	})
 
 	t.Run("volume_snapshot_get_by_name", func(t *testing.T) {
-		volume, err := client.CreateVolume(NewRandomName("volume", 8), flashclient.VolumePost{Provisioned: 5 * BYTES_IN_GIB})
+		volume, err := client.CreateVolume(context.Background(), NewRandomName("volume", 8), flashclient.VolumePost{Provisioned: 5 * BYTES_IN_GIB})
 		if err != nil {
 			t.Fatalf("Failed to create volume: %v", err)
 		}
 		t.Cleanup(func() {
-			client.DestroyVolume(volume.Id)
-			client.EradicateVolume(volume.Id)
+			client.DestroyVolume(context.Background(), volume.Id)
+			client.EradicateVolume(context.Background(), volume.Id)
 		})
 
-		snap, err := client.CreateVolumeSnapshot(volume.Id, flashclient.VolumeSnapshotPostBody{})
+		snap, err := client.CreateVolumeSnapshot(context.Background(), volume.Id, flashclient.VolumeSnapshotPostBody{})
 		if err != nil {
 			t.Fatalf("Failed to create volume snapshot: %v", err)
 		}
 		t.Cleanup(func() {
-			client.DestroyVolumeSnapshot(snap.Id)
-			client.EradicateVolumeSnapshot(snap.Id)
+			client.DestroyVolumeSnapshot(context.Background(), snap.Id)
+			client.EradicateVolumeSnapshot(context.Background(), snap.Id)
 		})
 
-		retrieved, err := client.GetVolumeSnapshotByName(snap.Name)
+		retrieved, err := client.GetVolumeSnapshotByName(context.Background(), snap.Name)
 		if err != nil {
 			t.Fatalf("Failed to get volume snapshot by name %s: %v", snap.Name, err)
 		}
@@ -116,23 +117,23 @@ func TestVolumeSnapshots(t *testing.T) {
 	})
 
 	t.Run("volume_snapshot_update_rename", func(t *testing.T) {
-		volume, err := client.CreateVolume(NewRandomName("volume", 8), flashclient.VolumePost{Provisioned: 5 * BYTES_IN_GIB})
+		volume, err := client.CreateVolume(context.Background(), NewRandomName("volume", 8), flashclient.VolumePost{Provisioned: 5 * BYTES_IN_GIB})
 		if err != nil {
 			t.Fatalf("Failed to create volume: %v", err)
 		}
 		t.Cleanup(func() {
-			client.DestroyVolume(volume.Id)
-			client.EradicateVolume(volume.Id)
+			client.DestroyVolume(context.Background(), volume.Id)
+			client.EradicateVolume(context.Background(), volume.Id)
 		})
 
-		snap, err := client.CreateVolumeSnapshot(volume.Id, flashclient.VolumeSnapshotPostBody{})
+		snap, err := client.CreateVolumeSnapshot(context.Background(), volume.Id, flashclient.VolumeSnapshotPostBody{})
 		if err != nil {
 			t.Fatalf("Failed to create volume snapshot: %v", err)
 		}
 
 		newSuffix := NewString(6)
 		newName := volume.Name + "." + newSuffix
-		updated, err := client.UpdateVolumeSnapshot(snap.Id, flashclient.VolumeSnapshotPatchBody{Name: toPtr(newName)})
+		updated, err := client.UpdateVolumeSnapshot(context.Background(), snap.Id, flashclient.VolumeSnapshotPatchBody{Name: toPtr(newName)})
 		if err != nil {
 			t.Fatalf("Failed to rename volume snapshot: %v", err)
 		}
@@ -141,8 +142,8 @@ func TestVolumeSnapshots(t *testing.T) {
 		}
 		t.Logf("Volume snapshot renamed: %s -> %s", snap.Name, updated.Name)
 		t.Cleanup(func() {
-			client.DestroyVolumeSnapshot(updated.Id)
-			client.EradicateVolumeSnapshot(updated.Id)
+			client.DestroyVolumeSnapshot(context.Background(), updated.Id)
+			client.EradicateVolumeSnapshot(context.Background(), updated.Id)
 		})
 	})
 }

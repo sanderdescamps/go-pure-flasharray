@@ -1,6 +1,7 @@
 package flashclient
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 )
@@ -103,15 +104,15 @@ type HostPatchBody struct {
 	WWNs []string `json:"wwns,omitempty"`
 }
 
-func (fa *FlashClient) GetHosts() ([]Host, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetHosts(ctx context.Context) ([]Host, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/hosts"
 	result := Results[Host]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
@@ -126,40 +127,42 @@ func (fa *FlashClient) GetHosts() ([]Host, error) {
 	return result.Items, nil
 }
 
-func (fa *FlashClient) GetHost(name string) (*Host, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetHost(ctx context.Context, name string) (*Host, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/hosts"
 	result := Results[Host]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		SetQueryParam("names", name).
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+	} else if res.StatusCode() == http.StatusNotFound {
 		return nil, fmt.Errorf("host with name %s not found: %w", name, ErrNotFound)
 	} else if res.IsError() {
 		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
 			return nil, fmt.Errorf("failed to get hosts: %w", PureErrorResponse)
 		}
 		return nil, fmt.Errorf("failed to get hosts, got status code %d", res.StatusCode())
+	} else if len(result.Items) < 1 {
+		return nil, fmt.Errorf("host with name %s not found: %w", name, ErrNotFound)
 	}
 
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) CreateHost(name string, body HostPostBody) (*Host, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) CreateHost(ctx context.Context, name string, body HostPostBody) (*Host, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	result := Results[Host]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetBody(body).
 		SetResult(&result).
 		SetQueryParam("names", name).
@@ -174,19 +177,19 @@ func (fa *FlashClient) CreateHost(name string, body HostPostBody) (*Host, error)
 	}
 
 	if len(result.Items) == 0 {
-		return nil, fmt.Errorf("host %s not found after creation", name)
+		return nil, fmt.Errorf("host %s not found after creation: %w", name, ErrNotFound)
 	}
 
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) DeleteHost(name string) error {
-	err := fa.RefreshSession()
+func (fa *FlashClient) DeleteHost(ctx context.Context, name string) error {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to refresh session: %v", err)
+		return fmt.Errorf("failed to refresh session: %w", err)
 	}
 
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("names", name).
 		Delete("/hosts")
 	if err != nil {
@@ -201,14 +204,14 @@ func (fa *FlashClient) DeleteHost(name string) error {
 	return nil
 }
 
-func (fa *FlashClient) UpdateHost(name string, body HostPatchBody) (*Host, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) UpdateHost(ctx context.Context, name string, body HostPatchBody) (*Host, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	result := Results[Host]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetBody(body).
 		SetResult(&result).
 		SetQueryParam("names", name).
@@ -223,7 +226,7 @@ func (fa *FlashClient) UpdateHost(name string, body HostPatchBody) (*Host, error
 	}
 
 	if len(result.Items) == 0 {
-		return nil, fmt.Errorf("host %s not found after update", name)
+		return nil, fmt.Errorf("host %s not found after update: %w", name, ErrNotFound)
 	}
 
 	return &result.Items[0], nil

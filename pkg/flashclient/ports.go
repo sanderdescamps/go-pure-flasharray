@@ -1,6 +1,7 @@
 package flashclient
 
 import (
+	"context"
 	"fmt"
 )
 
@@ -13,15 +14,15 @@ type Port struct {
 	Failover string `json:"failover"`
 }
 
-func (fa *FlashClient) GetPorts() ([]Port, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetPorts(ctx context.Context) ([]Port, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/ports"
 	result := Results[Port]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {

@@ -1,6 +1,7 @@
 package flashclient_test
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
@@ -12,7 +13,7 @@ func TestProtectionGroups(t *testing.T) {
 	t.Cleanup(func() { teardown(t) })
 
 	t.Run("protection_groups_list", func(t *testing.T) {
-		pgs, err := client.GetProtectionGroups()
+		pgs, err := client.GetProtectionGroups(context.Background())
 		if err != nil {
 			t.Fatalf("Failed to get protection groups: %v", err)
 		}
@@ -21,7 +22,7 @@ func TestProtectionGroups(t *testing.T) {
 
 	t.Run("protection_group_lifecycle", func(t *testing.T) {
 		name := NewRandomName("pg", 8)
-		pg, err := client.CreateProtectionGroup(name)
+		pg, err := client.CreateProtectionGroup(context.Background(), name)
 		if err != nil {
 			t.Fatalf("Failed to create protection group: %v", err)
 		}
@@ -30,7 +31,7 @@ func TestProtectionGroups(t *testing.T) {
 		}
 		t.Logf("Protection group created: name=%s, id=%s", pg.Name, pg.Id)
 
-		retrieved, err := client.GetProtectionGroup(pg.Id)
+		retrieved, err := client.GetProtectionGroup(context.Background(), pg.Id)
 		if err != nil {
 			t.Fatalf("Failed to get protection group by ID: %v", err)
 		}
@@ -39,7 +40,7 @@ func TestProtectionGroups(t *testing.T) {
 		}
 		t.Logf("Protection group retrieved by ID: name=%s", retrieved.Name)
 
-		retrievedByName, err := client.GetProtectionGroupByName(pg.Name)
+		retrievedByName, err := client.GetProtectionGroupByName(context.Background(), pg.Name)
 		if err != nil {
 			t.Fatalf("Failed to get protection group by name: %v", err)
 		}
@@ -49,7 +50,7 @@ func TestProtectionGroups(t *testing.T) {
 		t.Logf("Protection group retrieved by name: name=%s", retrievedByName.Name)
 
 		newName := NewRandomName("pg", 8)
-		updated, err := client.UpdateProtectionGroup(pg.Id, flashclient.ProtectionGroupPatchBody{Name: &newName})
+		updated, err := client.UpdateProtectionGroup(context.Background(), pg.Id, flashclient.ProtectionGroupPatchBody{Name: &newName})
 		if err != nil {
 			t.Fatalf("Failed to rename protection group: %v", err)
 		}
@@ -58,13 +59,13 @@ func TestProtectionGroups(t *testing.T) {
 		}
 		t.Logf("Protection group renamed: %s -> %s", name, updated.Name)
 
-		err = client.DestroyProtectionGroup(pg.Id)
+		err = client.DestroyProtectionGroup(context.Background(), pg.Id)
 		if err != nil {
 			t.Fatalf("Failed to destroy protection group: %v", err)
 		}
 		t.Logf("Protection group destroyed: id=%s", pg.Id)
 
-		err = client.EradicateProtectionGroup(pg.Id)
+		err = client.EradicateProtectionGroup(context.Background(), pg.Id)
 		if err != nil {
 			t.Fatalf("Failed to eradicate protection group: %v", err)
 		}
@@ -73,31 +74,31 @@ func TestProtectionGroups(t *testing.T) {
 
 	t.Run("protection_group_host_members", func(t *testing.T) {
 		pgName := NewRandomName("pg", 8)
-		pg, err := client.CreateProtectionGroup(pgName)
+		pg, err := client.CreateProtectionGroup(context.Background(), pgName)
 		if err != nil {
 			t.Fatalf("Failed to create protection group: %v", err)
 		}
 		t.Cleanup(func() {
-			client.DestroyProtectionGroup(pg.Id)
-			client.EradicateProtectionGroup(pg.Id)
+			client.DestroyProtectionGroup(context.Background(), pg.Id)
+			client.EradicateProtectionGroup(context.Background(), pg.Id)
 		})
 
 		hostName := NewRandomName("host", 8)
-		host, err := client.CreateHost(hostName, flashclient.HostPostBody{
+		host, err := client.CreateHost(context.Background(), hostName, flashclient.HostPostBody{
 			IQNs: []string{fmt.Sprintf("iqn.2026-example.com:%s", NewString(8))},
 		})
 		if err != nil {
 			t.Fatalf("Failed to create host: %v", err)
 		}
-		t.Cleanup(func() { client.DeleteHost(host.Name) })
+		t.Cleanup(func() { client.DeleteHost(context.Background(), host.Name) })
 
-		err = client.AddHostToProtectionGroup(pg.Id, host.Name)
+		err = client.AddHostToProtectionGroup(context.Background(), pg.Id, host.Name)
 		if err != nil {
 			t.Fatalf("Failed to add host to protection group: %v", err)
 		}
 		t.Logf("Host %s added to protection group %s", host.Name, pg.Name)
 
-		members, err := client.GetProtectionGroupHostMembers(pg.Id)
+		members, err := client.GetProtectionGroupHostMembers(context.Background(), pg.Id)
 		if err != nil {
 			t.Fatalf("Failed to get protection group host members: %v", err)
 		}
@@ -113,19 +114,19 @@ func TestProtectionGroups(t *testing.T) {
 		}
 		t.Logf("Host %s confirmed in protection group members", host.Name)
 
-		allMembers, err := client.GetAllProtectionGroupHostMembers()
+		allMembers, err := client.GetAllProtectionGroupHostMembers(context.Background())
 		if err != nil {
 			t.Fatalf("Failed to get all protection group host members: %v", err)
 		}
 		t.Logf("%d total protection group host members", len(allMembers))
 
-		err = client.RemoveHostFromProtectionGroup(pg.Id, host.Name)
+		err = client.RemoveHostFromProtectionGroup(context.Background(), pg.Id, host.Name)
 		if err != nil {
 			t.Fatalf("Failed to remove host from protection group: %v", err)
 		}
 		t.Logf("Host %s removed from protection group %s", host.Name, pg.Name)
 
-		members, err = client.GetProtectionGroupHostMembers(pg.Id)
+		members, err = client.GetProtectionGroupHostMembers(context.Background(), pg.Id)
 		if err != nil {
 			t.Fatalf("Failed to get protection group host members after removal: %v", err)
 		}
@@ -138,29 +139,29 @@ func TestProtectionGroups(t *testing.T) {
 
 	t.Run("protection_group_host_group_members", func(t *testing.T) {
 		pgName := NewRandomName("pg", 8)
-		pg, err := client.CreateProtectionGroup(pgName)
+		pg, err := client.CreateProtectionGroup(context.Background(), pgName)
 		if err != nil {
 			t.Fatalf("Failed to create protection group: %v", err)
 		}
 		t.Cleanup(func() {
-			client.DestroyProtectionGroup(pg.Id)
-			client.EradicateProtectionGroup(pg.Id)
+			client.DestroyProtectionGroup(context.Background(), pg.Id)
+			client.EradicateProtectionGroup(context.Background(), pg.Id)
 		})
 
 		hgName := NewRandomName("hg", 8)
-		hg, err := client.CreateHostGroup(hgName)
+		hg, err := client.CreateHostGroup(context.Background(), hgName)
 		if err != nil {
 			t.Fatalf("Failed to create host group: %v", err)
 		}
-		t.Cleanup(func() { client.DeleteHostGroup(hg.Name) })
+		t.Cleanup(func() { client.DeleteHostGroup(context.Background(), hg.Name) })
 
-		err = client.AddHostGroupToProtectionGroup(pg.Id, hg.Name)
+		err = client.AddHostGroupToProtectionGroup(context.Background(), pg.Id, hg.Name)
 		if err != nil {
 			t.Fatalf("Failed to add host group to protection group: %v", err)
 		}
 		t.Logf("Host group %s added to protection group %s", hg.Name, pg.Name)
 
-		members, err := client.GetProtectionGroupHostGroupMembers(pg.Id)
+		members, err := client.GetProtectionGroupHostGroupMembers(context.Background(), pg.Id)
 		if err != nil {
 			t.Fatalf("Failed to get protection group host group members: %v", err)
 		}
@@ -176,19 +177,19 @@ func TestProtectionGroups(t *testing.T) {
 		}
 		t.Logf("Host group %s confirmed in protection group members", hg.Name)
 
-		allMembers, err := client.GetAllProtectionGroupHostGroupMembers()
+		allMembers, err := client.GetAllProtectionGroupHostGroupMembers(context.Background())
 		if err != nil {
 			t.Fatalf("Failed to get all protection group host group members: %v", err)
 		}
 		t.Logf("%d total protection group host group members", len(allMembers))
 
-		err = client.RemoveHostGroupFromProtectionGroup(pg.Id, hg.Name)
+		err = client.RemoveHostGroupFromProtectionGroup(context.Background(), pg.Id, hg.Name)
 		if err != nil {
 			t.Fatalf("Failed to remove host group from protection group: %v", err)
 		}
 		t.Logf("Host group %s removed from protection group %s", hg.Name, pg.Name)
 
-		members, err = client.GetProtectionGroupHostGroupMembers(pg.Id)
+		members, err = client.GetProtectionGroupHostGroupMembers(context.Background(), pg.Id)
 		if err != nil {
 			t.Fatalf("Failed to get protection group host group members after removal: %v", err)
 		}
@@ -201,32 +202,32 @@ func TestProtectionGroups(t *testing.T) {
 
 	t.Run("protection_group_volume_members", func(t *testing.T) {
 		pgName := NewRandomName("pg", 8)
-		pg, err := client.CreateProtectionGroup(pgName)
+		pg, err := client.CreateProtectionGroup(context.Background(), pgName)
 		if err != nil {
 			t.Fatalf("Failed to create protection group: %v", err)
 		}
 		t.Cleanup(func() {
-			client.DestroyProtectionGroup(pg.Id)
-			client.EradicateProtectionGroup(pg.Id)
+			client.DestroyProtectionGroup(context.Background(), pg.Id)
+			client.EradicateProtectionGroup(context.Background(), pg.Id)
 		})
 
 		volName := NewRandomName("vol", 8)
-		vol, err := client.CreateVolume(volName, flashclient.VolumePost{Provisioned: 1048576})
+		vol, err := client.CreateVolume(context.Background(), volName, flashclient.VolumePost{Provisioned: 1048576})
 		if err != nil {
 			t.Fatalf("Failed to create volume: %v", err)
 		}
 		t.Cleanup(func() {
-			client.DestroyVolume(vol.Id)
-			client.EradicateVolume(vol.Id)
+			client.DestroyVolume(context.Background(), vol.Id)
+			client.EradicateVolume(context.Background(), vol.Id)
 		})
 
-		err = client.AddVolumeToProtectionGroup(pg.Id, vol.Id)
+		err = client.AddVolumeToProtectionGroup(context.Background(), pg.Id, vol.Id)
 		if err != nil {
 			t.Fatalf("Failed to add volume to protection group: %v", err)
 		}
 		t.Logf("Volume %s added to protection group %s", vol.Name, pg.Name)
 
-		members, err := client.GetProtectionGroupVolumeMembers(pg.Id)
+		members, err := client.GetProtectionGroupVolumeMembers(context.Background(), pg.Id)
 		if err != nil {
 			t.Fatalf("Failed to get protection group volume members: %v", err)
 		}
@@ -242,19 +243,19 @@ func TestProtectionGroups(t *testing.T) {
 		}
 		t.Logf("Volume %s confirmed in protection group members", vol.Name)
 
-		allMembers, err := client.GetAllProtectionGroupVolumeMembers()
+		allMembers, err := client.GetAllProtectionGroupVolumeMembers(context.Background())
 		if err != nil {
 			t.Fatalf("Failed to get all protection group volume members: %v", err)
 		}
 		t.Logf("%d total protection group volume members", len(allMembers))
 
-		err = client.RemoveVolumeFromProtectionGroup(pg.Id, vol.Id)
+		err = client.RemoveVolumeFromProtectionGroup(context.Background(), pg.Id, vol.Id)
 		if err != nil {
 			t.Fatalf("Failed to remove volume from protection group: %v", err)
 		}
 		t.Logf("Volume %s removed from protection group %s", vol.Name, pg.Name)
 
-		members, err = client.GetProtectionGroupVolumeMembers(pg.Id)
+		members, err = client.GetProtectionGroupVolumeMembers(context.Background(), pg.Id)
 		if err != nil {
 			t.Fatalf("Failed to get protection group volume members after removal: %v", err)
 		}

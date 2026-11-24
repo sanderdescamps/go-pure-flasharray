@@ -51,10 +51,16 @@ func NewRunCommand() *cobra.Command {
 				a = fakearray.NewArray(fakearray.WithLogger(logger))
 			}
 
-			m := mock.NewMock(a, mock.WithLogger(logger))
-			m.Username = username
-			m.APIToken = apiToken
-			m.DisableAuth = disableAuth
+			options := []mock.MockOption{
+				mock.WithLogger(logger),
+				mock.WithUsername(username),
+				mock.WithAPIToken(apiToken),
+			}
+			if disableAuth {
+				options = append(options, mock.WithInsecure())
+			}
+
+			m := mock.NewMock(a, options...)
 
 			quit := make(chan os.Signal, 1)
 			signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)

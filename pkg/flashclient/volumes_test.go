@@ -1,6 +1,7 @@
 package flashclient_test
 
 import (
+	"context"
 	"encoding/json"
 	"reflect"
 	"testing"
@@ -30,7 +31,7 @@ func TestQosMarshalJSON(t *testing.T) {
 	}{
 		{
 			name: "nil limits",
-			want: `{"bandwidth_limit":null,"iops_limit":null}`,
+			want: `{}`,
 		},
 		{
 			name: "negative limits",
@@ -41,6 +42,16 @@ func TestQosMarshalJSON(t *testing.T) {
 			name: "positive limits",
 			qos:  flashclient.Qos{BandwidthLimit: &bandwidth, IopsLimit: &iops},
 			want: `{"bandwidth_limit":2000000,"iops_limit":1000}`,
+		},
+		{
+			name: "only bandwidth limit",
+			qos:  flashclient.Qos{BandwidthLimit: &bandwidth},
+			want: `{"bandwidth_limit":2000000}`,
+		},
+		{
+			name: "only iops limit",
+			qos:  flashclient.Qos{IopsLimit: &iops},
+			want: `{"iops_limit":1000}`,
 		},
 		{
 			name: "zero limits",
@@ -55,7 +66,7 @@ func TestQosMarshalJSON(t *testing.T) {
 		{
 			name: "negative bandwidth and nil iops",
 			qos:  flashclient.Qos{BandwidthLimit: &negative},
-			want: `{"bandwidth_limit":"","iops_limit":null}`,
+			want: `{"bandwidth_limit":""}`,
 		},
 	}
 
@@ -71,6 +82,16 @@ func TestQosMarshalJSON(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestPodShortMarshalOmitsUnsetReferenceFields(t *testing.T) {
+	encoded, err := json.Marshal(flashclient.PodShort{Name: "pod"})
+	if err != nil {
+		t.Fatalf("json.Marshal() error: %v", err)
+	}
+	if got, want := string(encoded), `{"name":"pod"}`; got != want {
+		t.Errorf("json.Marshal() = %s, want %s", got, want)
 	}
 }
 
@@ -125,7 +146,7 @@ func TestVolumes(t *testing.T) {
 	t.Cleanup(func() { teardown(t) })
 
 	t.Run("volumes_list", func(t *testing.T) {
-		volumes, err := client.GetVolumes()
+		volumes, err := client.GetVolumes(context.Background())
 		if err != nil {
 			t.Fatalf("Failed to get volumes: %v", err)
 		}
@@ -143,13 +164,13 @@ func TestVolumes(t *testing.T) {
 		}
 
 		name := NewRandomName("volume", 8)
-		volume, err := client.CreateVolume(name, volumePost)
+		volume, err := client.CreateVolume(context.Background(), name, volumePost)
 		if err != nil {
 			t.Fatalf("Failed to create volume: %v", err)
 		}
 		t.Logf("Volume created successfully: name=%s, Id=%s", volume.Name, volume.Id)
 
-		volume, err = client.GetVolumeByName(name)
+		volume, err = client.GetVolumeByName(context.Background(), name)
 		if err != nil {
 			t.Fatalf("Failed to get volume by name: %v", err)
 		} else if volume.Name != name {
@@ -157,7 +178,7 @@ func TestVolumes(t *testing.T) {
 		}
 		t.Logf("Volume retrieved successfully by name: name=%s, Id=%s", volume.Name, volume.Id)
 
-		volume, err = client.GetVolume(volume.Id)
+		volume, err = client.GetVolume(context.Background(), volume.Id)
 		if err != nil {
 			t.Fatalf("Failed to get volume by ID: %v", err)
 		} else if volume.Name != name {
@@ -165,13 +186,13 @@ func TestVolumes(t *testing.T) {
 		}
 		t.Logf("Volume retrieved successfully by ID: name=%s, Id=%s", volume.Name, volume.Id)
 
-		err = client.DestroyVolume(volume.Id)
+		err = client.DestroyVolume(context.Background(), volume.Id)
 		if err != nil {
 			t.Fatalf("Failed to delete volume by ID: %v", err)
 		}
 		t.Logf("Volume deleted successfully by ID: name=%s, Id=%s", volume.Name, volume.Id)
 
-		err = client.EradicateVolume(volume.Id)
+		err = client.EradicateVolume(context.Background(), volume.Id)
 		if err != nil {
 			t.Fatalf("Failed to eradicate volume by ID: %v", err)
 		}
@@ -238,7 +259,7 @@ func TestVolumes(t *testing.T) {
 					}
 				}
 
-				_, err := client.CreateVolume(c.name, body)
+				_, err := client.CreateVolume(context.Background(), c.name, body)
 				if err != nil {
 					// t.Logf("Expected error for invalid volume: %v", err)
 					return
@@ -250,7 +271,7 @@ func TestVolumes(t *testing.T) {
 	})
 
 	t.Run("volume_get_not_found", func(t *testing.T) {
-		_, err := client.GetVolume("00000000-0000-0000-0000-000000000000")
+		_, err := client.GetVolume(context.Background(), "00000000-0000-0000-0000-000000000000")
 		if err == nil {
 			t.Fatalf("Expected error when getting non-existent volume, got nil")
 		}
@@ -258,7 +279,7 @@ func TestVolumes(t *testing.T) {
 	})
 
 	t.Run("volume_get_by_name_not_found", func(t *testing.T) {
-		_, err := client.GetVolumeByName("non-existent-volume-name")
+		_, err := client.GetVolumeByName(context.Background(), "non-existent-volume-name")
 		if err == nil {
 			t.Fatalf("Expected error when getting non-existent volume by name, got nil")
 		}
@@ -270,23 +291,23 @@ func TestVolumes(t *testing.T) {
 		const resizedSize int64 = 2097152
 
 		name := NewRandomName("volume", 8)
-		volume, err := client.CreateVolume(name, flashclient.VolumePost{Provisioned: initialSize})
+		volume, err := client.CreateVolume(context.Background(), name, flashclient.VolumePost{Provisioned: initialSize})
 		if err != nil {
 			t.Fatalf("Failed to create volume: %v", err)
 		}
 		t.Cleanup(func() {
-			client.DestroyVolume(volume.Id)
-			client.EradicateVolume(volume.Id)
+			client.DestroyVolume(context.Background(), volume.Id)
+			client.EradicateVolume(context.Background(), volume.Id)
 		})
 
-		_, err = client.UpdateVolume(volume.Id, flashclient.VolumePatch{
+		_, err = client.UpdateVolume(context.Background(), volume.Id, flashclient.VolumePatch{
 			Provisioned: toPtr(resizedSize),
 		})
 		if err != nil {
 			t.Fatalf("Failed to resize volume: %v", err)
 		}
 
-		updated, err := client.GetVolume(volume.Id)
+		updated, err := client.GetVolume(context.Background(), volume.Id)
 		if err != nil {
 			t.Fatalf("Failed to get volume after resize: %v", err)
 		}
@@ -298,25 +319,25 @@ func TestVolumes(t *testing.T) {
 
 	t.Run("volume_update_qos", func(t *testing.T) {
 		name := NewRandomName("volume", 8)
-		volume, err := client.CreateVolume(name, flashclient.VolumePost{Provisioned: 20 * BYTES_IN_GIB})
+		volume, err := client.CreateVolume(context.Background(), name, flashclient.VolumePost{Provisioned: 20 * BYTES_IN_GIB})
 		if err != nil {
 			t.Fatalf("Failed to create volume: %v", err)
 		}
 		t.Cleanup(func() {
-			client.DestroyVolume(volume.Id)
-			client.EradicateVolume(volume.Id)
+			client.DestroyVolume(context.Background(), volume.Id)
+			client.EradicateVolume(context.Background(), volume.Id)
 		})
 
 		t.Run("bandwidth limit", func(t *testing.T) {
 			const newBandwidthLimit int64 = 4 * BYTES_IN_MIB
-			_, err = client.UpdateVolume(volume.Id, flashclient.VolumePatch{
+			_, err = client.UpdateVolume(context.Background(), volume.Id, flashclient.VolumePatch{
 				QoS: &flashclient.Qos{BandwidthLimit: new(newBandwidthLimit)},
 			})
 			if err != nil {
 				t.Fatalf("Failed to update volume QoS: %v", err)
 			}
 
-			updated, err := client.GetVolume(volume.Id)
+			updated, err := client.GetVolume(context.Background(), volume.Id)
 			if err != nil {
 				t.Fatalf("Failed to get volume after QoS update: %v", err)
 			}
@@ -327,14 +348,14 @@ func TestVolumes(t *testing.T) {
 
 		t.Run("IOPs limit", func(t *testing.T) {
 			const newIOPsLimit int64 = 10000
-			_, err = client.UpdateVolume(volume.Id, flashclient.VolumePatch{
+			_, err = client.UpdateVolume(context.Background(), volume.Id, flashclient.VolumePatch{
 				QoS: &flashclient.Qos{IopsLimit: new(newIOPsLimit)},
 			})
 			if err != nil {
 				t.Fatalf("Failed to update volume QoS: %v", err)
 			}
 
-			updated, err := client.GetVolume(volume.Id)
+			updated, err := client.GetVolume(context.Background(), volume.Id)
 			if err != nil {
 				t.Fatalf("Failed to get volume after QoS update: %v", err)
 			}
@@ -345,7 +366,7 @@ func TestVolumes(t *testing.T) {
 
 		t.Run("remove all limits", func(t *testing.T) {
 			const newIOPsLimit int64 = 10000
-			_, err = client.UpdateVolume(volume.Id, flashclient.VolumePatch{
+			_, err = client.UpdateVolume(context.Background(), volume.Id, flashclient.VolumePatch{
 				QoS: &flashclient.Qos{
 					IopsLimit:      new(int64(-1)),
 					BandwidthLimit: new(int64(-1)),
@@ -355,7 +376,7 @@ func TestVolumes(t *testing.T) {
 				t.Fatalf("Failed to update volume QoS: %v", err)
 			}
 
-			updated, err := client.GetVolume(volume.Id)
+			updated, err := client.GetVolume(context.Background(), volume.Id)
 			if err != nil {
 				t.Fatalf("Failed to get volume after QoS update: %v", err)
 			}
@@ -370,17 +391,17 @@ func TestVolumes(t *testing.T) {
 
 	t.Run("volume_update_rename", func(t *testing.T) {
 		name := NewRandomName("volume", 8)
-		volume, err := client.CreateVolume(name, flashclient.VolumePost{Provisioned: 1048576})
+		volume, err := client.CreateVolume(context.Background(), name, flashclient.VolumePost{Provisioned: 1048576})
 		if err != nil {
 			t.Fatalf("Failed to create volume: %v", err)
 		}
 		t.Cleanup(func() {
-			client.DestroyVolume(volume.Id)
-			client.EradicateVolume(volume.Id)
+			client.DestroyVolume(context.Background(), volume.Id)
+			client.EradicateVolume(context.Background(), volume.Id)
 		})
 
 		newName := NewRandomName("volume", 8)
-		updated, err := client.UpdateVolume(volume.Id, flashclient.VolumePatch{Name: toPtr(newName)})
+		updated, err := client.UpdateVolume(context.Background(), volume.Id, flashclient.VolumePatch{Name: toPtr(newName)})
 		if err != nil {
 			t.Fatalf("Failed to rename volume: %v", err)
 		}
@@ -389,7 +410,7 @@ func TestVolumes(t *testing.T) {
 		}
 		t.Logf("Volume renamed: %s -> %s", name, updated.Name)
 
-		_, err = client.GetVolumeByName(name)
+		_, err = client.GetVolumeByName(context.Background(), name)
 		if err == nil {
 			t.Errorf("Expected error when getting volume by old name %s after rename, got nil", name)
 		}
@@ -397,38 +418,38 @@ func TestVolumes(t *testing.T) {
 
 	t.Run("volume_with_volume_group", func(t *testing.T) {
 		name := NewRandomName("volume", 8)
-		volume, err := client.CreateVolume(name, flashclient.VolumePost{Provisioned: 1048576})
+		volume, err := client.CreateVolume(context.Background(), name, flashclient.VolumePost{Provisioned: 1048576})
 		if err != nil {
 			t.Fatalf("Failed to create volume: %v", err)
 		}
 		t.Cleanup(func() {
-			client.DestroyVolume(volume.Id)
-			client.EradicateVolume(volume.Id)
+			client.DestroyVolume(context.Background(), volume.Id)
+			client.EradicateVolume(context.Background(), volume.Id)
 		})
 
 		vGroupName1 := NewRandomName("volume-group-1", 8)
-		volumeGroup1, err := client.CreateVolumeGroup(vGroupName1, flashclient.VolumeGroupPost{})
+		volumeGroup1, err := client.CreateVolumeGroup(context.Background(), vGroupName1, flashclient.VolumeGroupPost{})
 		if err != nil {
 			t.Fatalf("Failed to create volume group: %v", err)
 		}
 		t.Cleanup(func() {
-			client.DestroyVolumeGroup(volumeGroup1.Id)
-			client.EradicateVolumeGroup(volumeGroup1.Id)
+			client.DestroyVolumeGroup(context.Background(), volumeGroup1.Id)
+			client.EradicateVolumeGroup(context.Background(), volumeGroup1.Id)
 		})
 
 		vGroupName2 := NewRandomName("volume-group-2", 8)
-		volumeGroup2, err := client.CreateVolumeGroup(vGroupName2, flashclient.VolumeGroupPost{})
+		volumeGroup2, err := client.CreateVolumeGroup(context.Background(), vGroupName2, flashclient.VolumeGroupPost{})
 		if err != nil {
 			t.Fatalf("Failed to create volume group: %v", err)
 		}
 		t.Cleanup(func() {
-			client.DestroyVolumeGroup(volumeGroup2.Id)
-			client.EradicateVolumeGroup(volumeGroup2.Id)
+			client.DestroyVolumeGroup(context.Background(), volumeGroup2.Id)
+			client.EradicateVolumeGroup(context.Background(), volumeGroup2.Id)
 		})
 
 		t.Run("move volume into group 1 by name", func(t *testing.T) {
 			// move volume into volume group 1
-			updated, err := client.UpdateVolume(volume.Id, flashclient.VolumePatch{VolumeGroup: &flashclient.VolumePatchVolumeGroup{Name: toPtr(vGroupName1)}})
+			updated, err := client.UpdateVolume(context.Background(), volume.Id, flashclient.VolumePatch{VolumeGroup: &flashclient.VolumePatchVolumeGroup{Name: toPtr(vGroupName1)}})
 			if err != nil {
 				t.Fatalf("Failed to move volume into volume group 1: %v", err)
 			}
@@ -440,7 +461,7 @@ func TestVolumes(t *testing.T) {
 
 		t.Run("move volume into group 2 by ID", func(t *testing.T) {
 			// move volume into volume group 2
-			updated, err := client.UpdateVolume(volume.Id, flashclient.VolumePatch{VolumeGroup: &flashclient.VolumePatchVolumeGroup{Id: toPtr(volumeGroup2.Id)}})
+			updated, err := client.UpdateVolume(context.Background(), volume.Id, flashclient.VolumePatch{VolumeGroup: &flashclient.VolumePatchVolumeGroup{Id: toPtr(volumeGroup2.Id)}})
 			if err != nil {
 				t.Fatalf("Failed to move volume into volume group 2: %v", err)
 			}
@@ -452,7 +473,7 @@ func TestVolumes(t *testing.T) {
 
 		t.Run("move volume out of any volume group", func(t *testing.T) {
 			// move volume out of any volume group
-			updated, err := client.UpdateVolume(volume.Id, flashclient.VolumePatch{VolumeGroup: &flashclient.VolumePatchVolumeGroup{Id: new("")}})
+			updated, err := client.UpdateVolume(context.Background(), volume.Id, flashclient.VolumePatch{VolumeGroup: &flashclient.VolumePatchVolumeGroup{Id: new("")}})
 			if err != nil {
 				t.Fatalf("Failed to move volume out of any volume group: %v", err)
 			}

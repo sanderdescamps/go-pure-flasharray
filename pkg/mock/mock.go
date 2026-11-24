@@ -20,11 +20,11 @@ import (
 type Mock struct {
 	*http.Server
 	logger            *slog.Logger
-	APIToken          string
-	Username          string
+	apiToken          string
+	username          string
 	lockSessionTokens sync.Mutex
 	sessionTokens     []string
-	DisableAuth       bool
+	disableAuth       bool
 }
 
 type MockOption func(*Mock)
@@ -35,11 +35,29 @@ func WithLogger(logger *slog.Logger) MockOption {
 	}
 }
 
+func WithUsername(username string) MockOption {
+	return func(m *Mock) {
+		m.SetUsername(username)
+	}
+}
+
+func WithAPIToken(apiToken string) MockOption {
+	return func(m *Mock) {
+		m.SetAPIToken(apiToken)
+	}
+}
+
+func WithInsecure() MockOption {
+	return func(m *Mock) {
+		m.disableAuth = true
+	}
+}
+
 func NewMock(array *fakearray.Array, options ...MockOption) *Mock {
 	m := &Mock{
-		Username:    "fake-auth-user",
-		APIToken:    "fake-auth-token",
-		DisableAuth: false,
+		username:    "fake-auth-user",
+		apiToken:    "fake-auth-token",
+		disableAuth: false,
 		logger:      slog.New(slog.DiscardHandler),
 	}
 
@@ -58,7 +76,7 @@ func NewMock(array *fakearray.Array, options ...MockOption) *Mock {
 	authRouter.Methods("POST").Path("/api/{api_version}/logout").HandlerFunc(m.logoutHandler)
 
 	pathRouter := router.NewRoute().Subrouter()
-	pathRouter.Use(m.authMiddleware, m.versionMiddleware(array.GetVersions()))
+	pathRouter.Use(m.authMiddleware, m.versionMiddleware(array.GetVersions()), arrayLockMiddleware(array))
 
 	InitConnectionRouter(pathRouter, array, m.logger)
 	InitHostRouter(pathRouter, array, m.logger)
@@ -77,11 +95,29 @@ func NewMock(array *fakearray.Array, options ...MockOption) *Mock {
 	return m
 }
 
+func arrayLockMiddleware(array *fakearray.Array) mux.MiddlewareFunc {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			unlock := array.LockForRequest(r.Method == http.MethodGet)
+			defer unlock()
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
 func (m *Mock) SetLogger(logger *slog.Logger) {
 	m.logger = logger
 	if m.Server != nil {
 		m.ErrorLog = slog.NewLogLogger(logger.Handler(), slog.LevelInfo)
 	}
+}
+
+func (m *Mock) SetUsername(username string) {
+	m.username = username
+}
+
+func (m *Mock) SetAPIToken(apiToken string) {
+	m.apiToken = apiToken
 }
 
 func NewMockWithTestData(apiToken string) (*Mock, error) {
@@ -90,7 +126,7 @@ func NewMockWithTestData(apiToken string) (*Mock, error) {
 		return nil, err
 	}
 	mock := NewMock(array)
-	mock.APIToken = apiToken
+	mock.apiToken = apiToken
 	return mock, nil
 }
 
@@ -146,10 +182,10 @@ func (m *Mock) logMiddleware() mux.MiddlewareFunc {
 
 func (m *Mock) authMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if xAuthToken := r.Header.Get("x-auth-token"); !m.DisableAuth && xAuthToken == "" {
+		if xAuthToken := r.Header.Get("x-auth-token"); !m.disableAuth && xAuthToken == "" {
 			httpJsonError(w, "Missing x-auth-token header", http.StatusUnauthorized)
 			return
-		} else if !m.DisableAuth && !m.ValidateSessionToken(xAuthToken) {
+		} else if !m.disableAuth && !m.ValidateSessionToken(xAuthToken) {
 			httpJsonError(w, "Unauthorized: invalid x-auth-token", http.StatusUnauthorized)
 			return
 		}
@@ -189,7 +225,7 @@ func (m *Mock) loginHandler(w http.ResponseWriter, r *http.Request) {
 	if apiToken == "" {
 		httpJsonError(w, "Missing api-token header", http.StatusBadRequest)
 		return
-	} else if apiToken != m.APIToken {
+	} else if apiToken != m.apiToken {
 		httpJsonError(w, "Unauthorized: invalid api-token", http.StatusUnauthorized)
 		return
 	}
@@ -201,7 +237,7 @@ func (m *Mock) loginHandler(w http.ResponseWriter, r *http.Request) {
 
 	body := map[string]interface{}{
 		"items": []map[string]string{
-			{"username": m.Username},
+			{"username": m.username},
 		},
 	}
 	json.NewEncoder(w).Encode(body)

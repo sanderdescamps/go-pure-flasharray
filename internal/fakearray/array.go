@@ -1,6 +1,7 @@
 package fakearray
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/testdata"
@@ -22,6 +24,8 @@ var (
 )
 
 type Array struct {
+	mu sync.RWMutex
+
 	Versions flashclient.ApiVersions
 
 	Alerts                           []*flashclient.Alert
@@ -45,6 +49,16 @@ type Array struct {
 	VolumeSnapshots                  []*flashclient.VolumeSnapshot
 
 	logger *slog.Logger
+}
+
+// LockForRequest acquires a read or write lock and returns its release function.
+func (array *Array) LockForRequest(readOnly bool) func() {
+	if readOnly {
+		array.mu.RLock()
+		return array.mu.RUnlock
+	}
+	array.mu.Lock()
+	return array.mu.Unlock
 }
 
 type ArrayOption func(*Array)
@@ -409,51 +423,51 @@ func NewArrayFromDir(dir string, arrayOptions ...ArrayOption) (*Array, error) {
 	return array, nil
 }
 
-func NewArrayFromClient(client *flashclient.FlashClient, arrayOptions ...ArrayOption) (*Array, error) {
+func NewArrayFromClient(ctx context.Context, client *flashclient.FlashClient, arrayOptions ...ArrayOption) (*Array, error) {
 
-	hosts, err := client.GetHosts()
+	hosts, err := client.GetHosts(ctx)
 	if err != nil {
 		return nil, err
 	}
-	hostGroups, err := client.GetHostGroups()
+	hostGroups, err := client.GetHostGroups(ctx)
 	if err != nil {
 		return nil, err
 	}
-	protectionGroups, err := client.GetProtectionGroups()
+	protectionGroups, err := client.GetProtectionGroups(ctx)
 	if err != nil {
 		return nil, err
 	}
-	protectionGroupsHostMembers, err := client.GetAllProtectionGroupHostMembers()
+	protectionGroupsHostMembers, err := client.GetAllProtectionGroupHostMembers(ctx)
 	if err != nil {
 		return nil, err
 	}
-	protectionGroupsHostGroupMembers, err := client.GetAllProtectionGroupHostGroupMembers()
+	protectionGroupsHostGroupMembers, err := client.GetAllProtectionGroupHostGroupMembers(ctx)
 	if err != nil {
 		return nil, err
 	}
-	protectionGroupsVolumeMembers, err := client.GetAllProtectionGroupVolumeMembers()
-	if err != nil {
-		return nil, err
-	}
-
-	pods, err := client.GetPods()
-	if err != nil {
-		return nil, err
-	}
-	volumes, err := client.GetVolumes()
-	if err != nil {
-		return nil, err
-	}
-	volumeGroups, err := client.GetVolumeGroups()
-	if err != nil {
-		return nil, err
-	}
-	volumeSnapshots, err := client.GetVolumeSnapshots()
+	protectionGroupsVolumeMembers, err := client.GetAllProtectionGroupVolumeMembers(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	versions, err := client.GetVersions()
+	pods, err := client.GetPods(ctx)
+	if err != nil {
+		return nil, err
+	}
+	volumes, err := client.GetVolumes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	volumeGroups, err := client.GetVolumeGroups(ctx)
+	if err != nil {
+		return nil, err
+	}
+	volumeSnapshots, err := client.GetVolumeSnapshots(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	versions, err := client.GetVersions(ctx)
 	if err != nil {
 		return nil, err
 	}

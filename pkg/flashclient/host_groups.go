@@ -1,6 +1,7 @@
 package flashclient
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -38,15 +39,15 @@ type HostGroupMember struct {
 	Member HostShort      `json:"member"`
 }
 
-func (fa *FlashClient) GetHostGroups() ([]HostGroup, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetHostGroups(ctx context.Context) ([]HostGroup, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/host-groups"
 	result := Results[HostGroup]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
@@ -61,41 +62,43 @@ func (fa *FlashClient) GetHostGroups() ([]HostGroup, error) {
 	return result.Items, nil
 }
 
-func (fa *FlashClient) GetHostGroup(name string) (*HostGroup, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetHostGroup(ctx context.Context, name string) (*HostGroup, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/host-groups"
 	result := Results[HostGroup]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("names", name).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+	} else if res.StatusCode() == http.StatusNotFound {
 		return nil, fmt.Errorf("host group with name %s not found: %w", name, ErrNotFound)
 	} else if res.IsError() {
 		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
 			return nil, fmt.Errorf("failed to get host groups: %w", PureErrorResponse)
 		}
 		return nil, fmt.Errorf("failed to get host groups, got status code %d", res.StatusCode())
+	} else if len(result.Items) < 1 {
+		return nil, fmt.Errorf("host group with name %s not found: %w", name, ErrNotFound)
 	}
 
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) GetHostGroupWithFilter(filter ...Filter) (*HostGroup, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetHostGroupWithFilter(ctx context.Context, filter ...Filter) (*HostGroup, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/host-groups"
 	result := Results[HostGroup]{}
-	req := fa.RestClient.R().
+	req := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result)
 
 	if len(filter) > 0 {
@@ -103,7 +106,7 @@ func (fa *FlashClient) GetHostGroupWithFilter(filter ...Filter) (*HostGroup, err
 		for _, opt := range filter {
 			opt(f)
 		}
-		for _, param := range *f.GetAllowedParam([]string{"ids", "names", "destroyed", "volume_names"}) {
+		for _, param := range *f.GetAllowedParam([]string{"names", "destroyed"}) {
 			req.SetQueryParam(param.Key, strings.Join(param.Values, ","))
 		}
 	}
@@ -111,27 +114,29 @@ func (fa *FlashClient) GetHostGroupWithFilter(filter ...Filter) (*HostGroup, err
 	res, err := req.Get(uri)
 	if err != nil {
 		return nil, err
-	} else if res.StatusCode() == http.StatusNotFound || len(result.Items) < 1 {
+	} else if res.StatusCode() == http.StatusNotFound {
 		return nil, fmt.Errorf("host group not found: %w", ErrNotFound)
 	} else if res.IsError() {
 		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
 			return nil, fmt.Errorf("failed to get host groups: %w", PureErrorResponse)
 		}
 		return nil, fmt.Errorf("failed to get host groups, got status code %d", res.StatusCode())
+	} else if len(result.Items) < 1 {
+		return nil, fmt.Errorf("host group not found: %w", ErrNotFound)
 	}
 
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) CreateHostGroup(name string) (*HostGroup, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) CreateHostGroup(ctx context.Context, name string) (*HostGroup, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/host-groups"
 	result := Results[HostGroup]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("names", name).
 		SetResult(&result).
 		Post(uri)
@@ -150,15 +155,15 @@ func (fa *FlashClient) CreateHostGroup(name string) (*HostGroup, error) {
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) UpdateHostGroup(name string, patch HostGroupPatchBody) (*HostGroup, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) UpdateHostGroup(ctx context.Context, name string, patch HostGroupPatchBody) (*HostGroup, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/host-groups"
 	result := Results[HostGroup]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("names", name).
 		SetBody(&patch).
 		SetResult(&result).
@@ -178,14 +183,14 @@ func (fa *FlashClient) UpdateHostGroup(name string, patch HostGroupPatchBody) (*
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) DeleteHostGroup(name string) error {
-	err := fa.RefreshSession()
+func (fa *FlashClient) DeleteHostGroup(ctx context.Context, name string) error {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to refresh session: %v", err)
+		return fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/host-groups"
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("names", name).
 		Delete(uri)
 	if err != nil {
@@ -201,21 +206,21 @@ func (fa *FlashClient) DeleteHostGroup(name string) error {
 }
 
 // GetHostGroupMembers returns all the HostGroupsMembers for a certain host group.
-func (fa *FlashClient) GetHostGroupMembers(hostGroupName string) ([]HostGroupMember, error) {
+func (fa *FlashClient) GetHostGroupMembers(ctx context.Context, hostGroupName string) ([]HostGroupMember, error) {
 	return fa.GetHostGroupMembersWithFilter(
-		WithGroupNames(hostGroupName),
+		ctx, WithGroupNames(hostGroupName),
 	)
 }
 
-func (fa *FlashClient) GetHostGroupMembersWithFilter(filter ...Filter) ([]HostGroupMember, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetHostGroupMembersWithFilter(ctx context.Context, filter ...Filter) ([]HostGroupMember, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/host-groups/hosts"
 	result := Results[HostGroupMember]{}
-	req := fa.RestClient.R().
+	req := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result)
 
 	if len(filter) > 0 {
@@ -242,15 +247,15 @@ func (fa *FlashClient) GetHostGroupMembersWithFilter(filter ...Filter) ([]HostGr
 }
 
 // AddHostGroupMembers adds members to a host group. It returns the added members.
-func (fa *FlashClient) AddHostGroupMembers(hostGroupName string, hostNames []string) ([]HostGroupMember, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) AddHostGroupMembers(ctx context.Context, hostGroupName string, hostNames []string) ([]HostGroupMember, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/host-groups/hosts"
 	result := Results[HostGroupMember]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("group_names", hostGroupName).
 		SetQueryParam("member_names", strings.Join(hostNames, ",")).
 		SetResult(&result).
@@ -268,14 +273,14 @@ func (fa *FlashClient) AddHostGroupMembers(hostGroupName string, hostNames []str
 }
 
 // DeleteHostGroupMembers removes members from a host group.
-func (fa *FlashClient) DeleteHostGroupMembers(hostGroupName string, hostNames []string) error {
-	err := fa.RefreshSession()
+func (fa *FlashClient) DeleteHostGroupMembers(ctx context.Context, hostGroupName string, hostNames []string) error {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to refresh session: %v", err)
+		return fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/host-groups/hosts"
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("group_names", hostGroupName).
 		SetQueryParam("member_names", strings.Join(hostNames, ",")).
 		Delete(uri)

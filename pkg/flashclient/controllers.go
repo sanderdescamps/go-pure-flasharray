@@ -1,6 +1,7 @@
 package flashclient
 
 import (
+	"context"
 	"fmt"
 )
 
@@ -14,14 +15,14 @@ type Controller struct {
 	ModeSince int64  `json:"mode_since"`
 }
 
-func (fa *FlashClient) GetControllers() ([]Controller, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetControllers(ctx context.Context) ([]Controller, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 	uri := "/controllers"
 	result := Results[Controller]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {

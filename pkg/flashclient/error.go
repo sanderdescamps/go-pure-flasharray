@@ -22,7 +22,7 @@ type PureErrorResponse struct {
 	Errors []PureError `json:"errors,omitempty"`
 }
 
-func (e PureErrorResponse) Error() string {
+func (e *PureErrorResponse) Error() string {
 	output := []string{}
 	for _, err := range e.Errors {
 		output = append(output, err.Error())
@@ -31,7 +31,7 @@ func (e PureErrorResponse) Error() string {
 	return strings.Join(output, ", ")
 }
 
-func (e PureError) Error() string {
+func (e *PureError) Error() string {
 	errDesc := []string{}
 	if e.Message != "" {
 		errDesc = append(errDesc, fmt.Sprintf("Msg=\"%s\"", e.Message))

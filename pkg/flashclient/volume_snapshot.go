@@ -1,7 +1,9 @@
 package flashclient
 
 import (
+	"context"
 	"fmt"
+	"net/http"
 	"strings"
 )
 
@@ -114,15 +116,15 @@ type VolumeSnapshotPatchBody struct {
 	Name *string `json:"name,omitempty"`
 }
 
-func (fa *FlashClient) GetVolumeSnapshots() ([]VolumeSnapshot, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetVolumeSnapshots(ctx context.Context) ([]VolumeSnapshot, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/volume-snapshots"
 	result := Results[VolumeSnapshot]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
@@ -136,15 +138,15 @@ func (fa *FlashClient) GetVolumeSnapshots() ([]VolumeSnapshot, error) {
 	return result.Items, nil
 }
 
-func (fa *FlashClient) GetVolumeSnapshotsForVolume(volumeIds ...string) ([]VolumeSnapshot, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetVolumeSnapshotsForVolume(ctx context.Context, volumeIds ...string) ([]VolumeSnapshot, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/volume-snapshots"
 	result := Results[VolumeSnapshot]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		SetQueryParam("source_ids", strings.Join(volumeIds, ",")).
 		Get(uri)
@@ -159,20 +161,22 @@ func (fa *FlashClient) GetVolumeSnapshotsForVolume(volumeIds ...string) ([]Volum
 	return result.Items, nil
 }
 
-func (fa *FlashClient) GetVolumeSnapshot(snapshotId string) (*VolumeSnapshot, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetVolumeSnapshot(ctx context.Context, snapshotId string) (*VolumeSnapshot, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/volume-snapshots"
 	result := Results[VolumeSnapshot]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		SetQueryParam("ids", snapshotId).
 		Get(uri)
 	if err != nil {
 		return nil, err
+	} else if res.StatusCode() == http.StatusNotFound {
+		return nil, fmt.Errorf("volume snapshot with ID %s not found: %w", snapshotId, ErrNotFound)
 	} else if res.IsError() {
 		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
 			return nil, fmt.Errorf("failed to get volume snapshots: %w", PureErrorResponse)
@@ -180,25 +184,27 @@ func (fa *FlashClient) GetVolumeSnapshot(snapshotId string) (*VolumeSnapshot, er
 		return nil, fmt.Errorf("failed to get volume snapshots, got status code %d", res.StatusCode())
 	}
 	if len(result.Items) == 0 {
-		return nil, fmt.Errorf("volume snapshot with ID %s not found", snapshotId)
+		return nil, fmt.Errorf("volume snapshot with ID %s not found: %w", snapshotId, ErrNotFound)
 	}
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) GetVolumeSnapshotByName(snapshotName string) (*VolumeSnapshot, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetVolumeSnapshotByName(ctx context.Context, snapshotName string) (*VolumeSnapshot, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/volume-snapshots"
 	result := Results[VolumeSnapshot]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		SetQueryParam("names", snapshotName).
 		Get(uri)
 	if err != nil {
 		return nil, err
+	} else if res.StatusCode() == http.StatusNotFound {
+		return nil, fmt.Errorf("volume snapshot with name %s not found: %w", snapshotName, ErrNotFound)
 	} else if res.IsError() {
 		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
 			return nil, fmt.Errorf("failed to get volume snapshots: %w", PureErrorResponse)
@@ -206,20 +212,20 @@ func (fa *FlashClient) GetVolumeSnapshotByName(snapshotName string) (*VolumeSnap
 		return nil, fmt.Errorf("failed to get volume snapshots, got status code %d", res.StatusCode())
 	}
 	if len(result.Items) == 0 {
-		return nil, fmt.Errorf("volume snapshot with name %s not found", snapshotName)
+		return nil, fmt.Errorf("volume snapshot with name %s not found: %w", snapshotName, ErrNotFound)
 	}
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) CreateVolumeSnapshot(volumeId string, snapshotPost VolumeSnapshotPostBody) (*VolumeSnapshot, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) CreateVolumeSnapshot(ctx context.Context, volumeId string, snapshotPost VolumeSnapshotPostBody) (*VolumeSnapshot, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/volume-snapshots"
 	result := Results[VolumeSnapshot]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetBody(snapshotPost).
 		SetQueryParam("source_ids", volumeId).
 		SetResult(&result).
@@ -238,15 +244,15 @@ func (fa *FlashClient) CreateVolumeSnapshot(volumeId string, snapshotPost Volume
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) UpdateVolumeSnapshot(snapshotId string, snapshotPatch VolumeSnapshotPatchBody) (*VolumeSnapshot, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) UpdateVolumeSnapshot(ctx context.Context, snapshotId string, snapshotPatch VolumeSnapshotPatchBody) (*VolumeSnapshot, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/volume-snapshots"
 	result := Results[VolumeSnapshot]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetBody(snapshotPatch).
 		SetQueryParam("ids", snapshotId).
 		SetResult(&result).
@@ -265,23 +271,23 @@ func (fa *FlashClient) UpdateVolumeSnapshot(snapshotId string, snapshotPatch Vol
 	return &result.Items[0], nil
 }
 
-func (fa *FlashClient) DestroyVolumeSnapshot(snapshotId string) error {
-	_, err := fa.UpdateVolumeSnapshot(snapshotId, VolumeSnapshotPatchBody{Destroyed: toPtr(true)})
+func (fa *FlashClient) DestroyVolumeSnapshot(ctx context.Context, snapshotId string) error {
+	_, err := fa.UpdateVolumeSnapshot(ctx, snapshotId, VolumeSnapshotPatchBody{Destroyed: toPtr(true)})
 	if err != nil {
-		return fmt.Errorf("failed to destroy volume snapshot: %v", err)
+		return fmt.Errorf("failed to destroy volume snapshot: %w", err)
 	}
 
 	return nil
 }
 
-func (fa *FlashClient) EradicateVolumeSnapshot(snapshotId string) error {
-	err := fa.RefreshSession()
+func (fa *FlashClient) EradicateVolumeSnapshot(ctx context.Context, snapshotId string) error {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to refresh session: %v", err)
+		return fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/volume-snapshots"
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetQueryParam("ids", snapshotId).
 		Delete(uri)
 	if err != nil {

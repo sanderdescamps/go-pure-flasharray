@@ -1,6 +1,7 @@
 package flashclient
 
 import (
+	"context"
 	"fmt"
 )
 
@@ -19,15 +20,15 @@ type Hardware struct {
 	Voltage         int    `json:"voltage"`
 }
 
-func (fa *FlashClient) GetHardware() ([]Hardware, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetHardware(ctx context.Context) ([]Hardware, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/hardware"
 	result := Results[Hardware]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {

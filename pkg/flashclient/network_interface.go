@@ -1,6 +1,7 @@
 package flashclient
 
 import (
+	"context"
 	"fmt"
 )
 
@@ -77,15 +78,15 @@ type FibreChannel struct {
 	Wwn string `json:"wwn,omitempty"`
 }
 
-func (fa *FlashClient) GetNetworkInterfaces() ([]NetworkInterface, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetNetworkInterfaces(ctx context.Context) ([]NetworkInterface, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/network-interfaces"
 	result := Results[NetworkInterface]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {

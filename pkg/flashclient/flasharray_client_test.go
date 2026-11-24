@@ -1,6 +1,7 @@
 package flashclient_test
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"os"
@@ -124,7 +125,7 @@ func (cs *ClientSingleton) GetClient(t *testing.T) (*flashclient.FlashClient, fu
 		}
 
 		if cs.counter == 0 && cs.client != nil {
-			err := cs.client.Close()
+			err := cs.client.Close(context.Background())
 			if err != nil {
 				t2.Fatalf("Failed to close client, got %v\n", err)
 			}
@@ -145,12 +146,12 @@ func TestNewRestClient(t *testing.T) {
 			t.Fatalf("Failed to create new REST client, got %v", err)
 		}
 
-		err = client.RefreshSession()
+		err = client.RefreshSession(context.Background())
 		if err != nil {
 			t.Fatalf("Failed to refresh session, got %v", err)
 		}
 
-		versions, err := client.GetVersions()
+		versions, err := client.GetVersions(context.Background())
 		if err != nil {
 			t.Fatalf("Failed to get client version, got %v", err)
 		} else if len(versions) == 0 {
@@ -164,7 +165,7 @@ func TestNewRestClient(t *testing.T) {
 		}
 		t.Logf("Latest client version: %s", latest)
 
-		err = client.Close()
+		err = client.Close(context.Background())
 		if err != nil {
 			t.Fatalf("Failed to close client, got %v", err)
 		}
@@ -172,7 +173,7 @@ func TestNewRestClient(t *testing.T) {
 
 	t.Run("latest-version", func(t *testing.T) {
 		endpoint, _, cfg := readEnvs(t)
-		versions, err := flashclient.GetAPISupportedVersions(endpoint, cfg.Insecure)
+		versions, err := flashclient.GetAPISupportedVersions(context.Background(), endpoint, cfg.Insecure)
 		if err != nil {
 			t.Fatalf("Failed to get API supported versions, got %v", err)
 		}

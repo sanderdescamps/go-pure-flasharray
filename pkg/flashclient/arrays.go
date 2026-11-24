@@ -1,6 +1,7 @@
 package flashclient
 
 import (
+	"context"
 	"fmt"
 )
 
@@ -54,15 +55,15 @@ type EradicationConfig struct {
 	ManualEradication *string `json:"manual_eradication"`
 }
 
-func (fa *FlashClient) GetArrays() ([]Array, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetArrays(ctx context.Context) ([]Array, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/arrays"
 	result := Results[Array]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
@@ -77,8 +78,8 @@ func (fa *FlashClient) GetArrays() ([]Array, error) {
 	return result.Items, nil
 }
 
-func (fa *FlashClient) GetArray() (*Array, error) {
-	arrays, err := fa.GetArrays()
+func (fa *FlashClient) GetArray(ctx context.Context) (*Array, error) {
+	arrays, err := fa.GetArrays(ctx)
 	if err != nil {
 		return nil, err
 	} else if len(arrays) == 0 {

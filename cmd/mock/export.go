@@ -45,7 +45,7 @@ func NewExportCommand() *cobra.Command {
 				return fmt.Errorf("failed to create REST client: %w", err)
 			}
 
-			if err := fakearray.ExportArrayToDir(client, exportDir); err != nil {
+			if err := fakearray.ExportArrayToDir(cmd.Context(), client, exportDir); err != nil {
 				return fmt.Errorf("failed to export array to directory: %w", err)
 			}
 

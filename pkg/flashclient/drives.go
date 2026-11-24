@@ -1,6 +1,7 @@
 package flashclient
 
 import (
+	"context"
 	"fmt"
 )
 
@@ -13,15 +14,15 @@ type Drive struct {
 	Type     string  `json:"type"`
 }
 
-func (fa *FlashClient) GetDrives() ([]Drive, error) {
-	err := fa.RefreshSession()
+func (fa *FlashClient) GetDrives(ctx context.Context) ([]Drive, error) {
+	err := fa.RefreshSession(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh session: %v", err)
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
 	}
 
 	uri := "/drives"
 	result := Results[Drive]{}
-	res, err := fa.RestClient.R().
+	res, err := fa.RestClient.R().SetContext(ctx).
 		SetResult(&result).
 		Get(uri)
 	if err != nil {
