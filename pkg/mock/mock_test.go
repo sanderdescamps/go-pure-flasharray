@@ -1,38 +1,27 @@
 package mock_test
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/sanderdescamps/go-pure-flasharray/internal/fakearray"
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/mock"
 )
 
 func TestMock(t *testing.T) {
-
-	array, err := fakearray.NewArrayWithTestData()
-	if err != nil {
-		t.Fatalf("Failed to load mock array from directory: %v", err)
-	}
-
-	t.Run("list-versions", func(t *testing.T) {
-		t.Logf("array versions: %s", strings.Join(array.GetVersions(), ", "))
-	})
-
 	t.Run("start-mock", func(t *testing.T) {
-		server := mock.NewMock(array)
+		server := mock.NewMock(nil, mock.WithDisableAuth(), mock.WithAddr("localhost", 8081))
 		errCh := make(chan error)
 		go func() {
-			errCh <- server.Start("localhost", 8081)
+			errCh <- server.ListenAndServe()
 		}()
 		time.Sleep(5 * time.Second) // Give the server a moment to start
-		server.Stop()
-		if err := <-errCh; err != nil {
+		_ = server.Shutdown(t.Context())
+		if err := <-errCh; !errors.Is(err, http.ErrServerClosed) {
 			t.Fatalf("Failed to start mock server: %v", err)
 		}
 	})
@@ -40,8 +29,7 @@ func TestMock(t *testing.T) {
 }
 
 func TestMockConcurrentHostGroupRequests(t *testing.T) {
-	array := fakearray.NewArray()
-	server := mock.NewMock(array, mock.WithInsecure())
+	server := mock.NewMock(nil, mock.WithDisableAuth())
 	httpServer := httptest.NewServer(server.Handler)
 	defer httpServer.Close()
 

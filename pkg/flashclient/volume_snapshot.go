@@ -217,6 +217,36 @@ func (fa *FlashClient) GetVolumeSnapshotByName(ctx context.Context, snapshotName
 	return &result.Items[0], nil
 }
 
+func (fa *FlashClient) GetProtectionGroupSnapshotVolumeSnapshots(ctx context.Context, protectionGroupSnapshotName string) ([]VolumeSnapshot, error) {
+	err := fa.RefreshSession(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
+	}
+
+	if len(strings.Split(protectionGroupSnapshotName, ".")) != 2 {
+		return nil, fmt.Errorf("invalid protection group snapshot name: %s", protectionGroupSnapshotName)
+	}
+
+	uri := "/volume-snapshots"
+	result := Results[VolumeSnapshot]{}
+	res, err := fa.RestClient.R().SetContext(ctx).
+		SetResult(&result).
+		SetQueryParam("filter", fmt.Sprintf("name='%s.*'", protectionGroupSnapshotName)).
+		Get(uri)
+	if err != nil {
+		return nil, err
+	} else if res.StatusCode() == http.StatusNotFound {
+		return nil, fmt.Errorf("volume snapshot with name %s not found: %w", protectionGroupSnapshotName, ErrNotFound)
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to get volume snapshots: %w", PureErrorResponse)
+		}
+		return nil, fmt.Errorf("failed to get volume snapshots, got status code %d", res.StatusCode())
+	}
+
+	return result.Items, nil
+}
+
 func (fa *FlashClient) CreateVolumeSnapshot(ctx context.Context, volumeId string, snapshotPost VolumeSnapshotPostBody) (*VolumeSnapshot, error) {
 	err := fa.RefreshSession(ctx)
 	if err != nil {

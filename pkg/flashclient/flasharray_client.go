@@ -246,3 +246,7 @@ func (fa *FlashClient) Close(ctx context.Context) error {
 	fa.invalidateSessionToken(resp.Request.Header.Get("x-auth-token"))
 	return nil
 }
+
+func (fa *FlashClient) GetAPIVersion() string {
+	return fa.apiVersion
+}

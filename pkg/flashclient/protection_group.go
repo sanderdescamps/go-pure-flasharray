@@ -116,11 +116,18 @@ type RetentionPolicy struct {
 	//The number of days to keep the snapshots after the `all_for_sec` period has passed.
 	// Prior to 6.6.4 the range of 0 to 4000 is accepted.
 	// In 6.6.4 and onwards the range of 0 to 2147483647 is accepted.
-	Days int32 `json:"days"`
+	Days int32 `json:"days,omitempty"`
 	// The number of snapshots to keep per day after the `all_for_sec` period has passed.
 	// Prior to 6.8.2 the range of 0 to 1440 is accepted.
 	// In 6.8.2 and onwards the range of 0 to 2147483647 is accepted.
-	PerDay int32 `json:"per_day"`
+	PerDay int32 `json:"per_day,omitempty"`
+	// The number of snapshots to keep per period_length_ms after the `all_for_sec` period
+	// has passed. The range of 0 to 2147483647 is accepted.
+	PerPeriod int32 `json:"per_period"`
+	// The length of time `per_period` should cover. Measured in milliseconds. Must be a multiple
+	// of 86400000 to represent a whole number of days. A minimum of 86400000, 1 day, is
+	// accepted.
+	PeriodLengthMs int64 `json:"period_length_ms,omitempty"`
 }
 
 type ProtectionGroupHostMember struct {

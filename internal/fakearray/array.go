@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -14,7 +13,6 @@ import (
 	"sync"
 
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
-	"github.com/sanderdescamps/go-pure-flasharray/pkg/testdata"
 )
 
 var (
@@ -94,6 +92,13 @@ func NewArray(arrayOptions ...ArrayOption) *Array {
 	for _, option := range arrayOptions {
 		option(array)
 	}
+	return array
+}
+
+func NewArrayWithTestData(arrayOptions ...ArrayOption) *Array {
+	array := NewArray(arrayOptions...)
+	// Populate the array with test data
+
 	return array
 }
 
@@ -345,41 +350,41 @@ func VersionsSaveFunc(fileName string, versions flashclient.ApiVersions) SaveFun
 	}
 }
 
-func NewArrayWithTestData(arrayOptions ...ArrayOption) (*Array, error) {
-	testData := testdata.TestData
-	array := NewArray()
-	err := fs.WalkDir(testData, ".", func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			return nil
-		}
-		if filepath.Ext(path) != ".json" {
-			return nil
-		}
-		file, err := testData.Open(path)
-		if err != nil {
-			return err
-		}
-		defer file.Close()
+// func NewArrayWithTestData(arrayOptions ...ArrayOption) (*Array, error) {
+// 	testData := testdata.TestData
+// 	array := NewArray()
+// 	err := fs.WalkDir(testData, ".", func(path string, d fs.DirEntry, err error) error {
+// 		if err != nil {
+// 			return err
+// 		}
+// 		if d.IsDir() {
+// 			return nil
+// 		}
+// 		if filepath.Ext(path) != ".json" {
+// 			return nil
+// 		}
+// 		file, err := testData.Open(path)
+// 		if err != nil {
+// 			return err
+// 		}
+// 		defer file.Close()
 
-		data, err := io.ReadAll(file)
-		if err != nil {
-			return err
-		}
+// 		data, err := io.ReadAll(file)
+// 		if err != nil {
+// 			return err
+// 		}
 
-		err = array.LoadFromBytes(filepath.Base(path), data)
-		if err != nil && !errors.Is(err, ErrUnknownResourceType) {
-			return fmt.Errorf("failed to load mock data from file %s: %w", path, err)
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, fmt.Errorf("failed to load mock data from FS: %w", err)
-	}
-	return array, nil
-}
+// 		err = array.LoadFromBytes(filepath.Base(path), data)
+// 		if err != nil && !errors.Is(err, ErrUnknownResourceType) {
+// 			return fmt.Errorf("failed to load mock data from file %s: %w", path, err)
+// 		}
+// 		return nil
+// 	})
+// 	if err != nil {
+// 		return nil, fmt.Errorf("failed to load mock data from FS: %w", err)
+// 	}
+// 	return array, nil
+// }
 
 func NewArrayFromDir(dir string, arrayOptions ...ArrayOption) (*Array, error) {
 

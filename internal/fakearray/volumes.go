@@ -228,11 +228,11 @@ func (array *Array) UpdateVolume(id string, volumePatch flashclient.VolumePatch)
 		if array.Volumes[i].Id == id {
 			updatedVolume := *array.Volumes[i]
 			if volumePatch.Name != nil {
-				if err := validVolumeName(*volumePatch.Name); err != nil {
+				oldVolumeGroupName, _ := splitVolumeName(array.Volumes[i].Name)
+				newVolumeGroupName, newVolumeName := splitVolumeName(*volumePatch.Name)
+				if err := validVolumeName(newVolumeName); err != nil {
 					return nil, err
 				}
-				oldVolumeGroupName, _ := splitVolumeName(array.Volumes[i].Name)
-				newVolumeGroupName, _ := splitVolumeName(*volumePatch.Name)
 				if oldVolumeGroupName != newVolumeGroupName {
 					return nil, NewPureError("Cannot move volume through rename.", *volumePatch.Name)
 				}

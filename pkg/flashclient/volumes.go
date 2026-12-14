@@ -297,6 +297,44 @@ func (fa *FlashClient) CreateVolume(ctx context.Context, name string, volumePost
 	return &result.Items[0], nil
 }
 
+// RestoreVolume restores a volume from a snapshot or another source.
+// The 'overwrite' parameter must be specified when the source is provided.
+func (fa *FlashClient) RestoreVolume(ctx context.Context, name string, overwrite bool, volumePost VolumePost) (*Volume, error) {
+	err := fa.RefreshSession(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to refresh session: %w", err)
+	}
+
+	uri := "/volumes"
+	result := Results[Volume]{}
+	req := fa.RestClient.R().SetContext(ctx).
+		SetQueryParam("names", name).
+		SetBody(&volumePost).
+		SetResult(&result)
+	if volumePost.Source != nil {
+		if volumePost.Overwrite != nil {
+			req.SetQueryParam("overwrite", strconv.FormatBool(*volumePost.Overwrite))
+		} else {
+			return nil, fmt.Errorf("overwrite must be specified when source is provided")
+		}
+	}
+
+	res, err := req.Post(uri)
+	if err != nil {
+		return nil, err
+	} else if res.IsError() {
+		if PureErrorResponse, ok := res.Error().(*PureErrorResponse); ok {
+			return nil, fmt.Errorf("failed to create volume: %w", PureErrorResponse)
+		}
+		return nil, fmt.Errorf("failed to create volume, got status code %d body: %v", res.StatusCode(), res.String())
+	}
+
+	if len(result.Items) == 0 {
+		return nil, fmt.Errorf("failed to create volume, no volume returned")
+	}
+	return &result.Items[0], nil
+}
+
 func (fa *FlashClient) EradicateVolume(ctx context.Context, id string) error {
 	err := fa.RefreshSession(ctx)
 	if err != nil {
