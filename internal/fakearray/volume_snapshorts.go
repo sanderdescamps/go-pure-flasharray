@@ -117,8 +117,9 @@ func (array *Array) CreateVolumeSnapshot(sourceId string, post flashclient.Volum
 		Source: flashclient.Source{
 			FixedReference: sourceVolume.FixedReference,
 		},
-		Created: time.Now().UnixMilli(),
-		Suffix:  suffix,
+		Provisioned: sourceVolume.Provisioned,
+		Created:     time.Now().UnixMilli(),
+		Suffix:      suffix,
 	}
 
 	if post.Destroyed != nil {

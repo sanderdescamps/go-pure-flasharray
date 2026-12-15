@@ -154,6 +154,11 @@ func PostVolumeHandler(array *fakearray.Array, logger *slog.Logger) http.Handler
 
 		volumes := []flashclient.Volume{}
 		for _, name := range volumeNames {
+			if volumePost.Source != nil {
+				if sourceSnapshot, err := array.GetVolumeSnapshot(volumePost.Source.Id); err == nil {
+					volumePost.Provisioned = sourceSnapshot.Provisioned
+				}
+			}
 			newVolume := fakearray.NewVolume(name, volumePost)
 			volume, err := array.AddVolume(newVolume)
 			if err != nil {
