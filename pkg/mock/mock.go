@@ -106,7 +106,13 @@ func NewMock(logger *slog.Logger, options ...MockOption) *Mock {
 	if logger != nil {
 		opts = append(opts, fakearray.WithLogger(logger.With("component", "fakearray")))
 	}
+
 	array := fakearray.NewArray(opts...)
+	array.Arrays = append(array.Arrays, &flashclient.Array{
+		Name:     "fakearray",
+		Banner:   "This is a mock of the Pure FlashArray API",
+		Capacity: float64(30 * fakearray.BYTES_IN_TIB), // Set a default capacity value
+	})
 
 	return initMock(array, logger, options...)
 }
