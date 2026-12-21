@@ -71,7 +71,7 @@ func (fa *FlashClient) GetProtectionGroupSnapshots(ctx context.Context) ([]Prote
 		return nil, fmt.Errorf("failed to get protection group snapshots, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) GetProtectionGroupSnapshot(ctx context.Context, id string) (*ProtectionGroupSnapshot, error) {
@@ -151,7 +151,7 @@ func (fa *FlashClient) GetProtectionGroupSnapshotsForSource(ctx context.Context,
 		return nil, fmt.Errorf("failed to get protection group snapshots, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) CreateProtectionGroupSnapshot(ctx context.Context, pgId string, body ProtectionGroupSnapshotPostBody) (*ProtectionGroupSnapshot, error) {

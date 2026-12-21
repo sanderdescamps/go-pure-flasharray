@@ -2,9 +2,11 @@ package mock
 
 import (
 	"encoding/json"
+	"fmt"
 	"iter"
 	"math/rand"
 	"net/http"
+	"regexp"
 	"strings"
 )
 
@@ -80,4 +82,24 @@ func httpJsonError(w http.ResponseWriter, msg string, statusCode int) {
 		},
 	}
 	json.NewEncoder(w).Encode(body)
+}
+
+var nameFilterRegex = regexp.MustCompile(`^name='([^']*)'$`)
+
+// parseNameFilter supports the `name='<pattern>'` filter, where `*` in the pattern matches any characters.
+// An empty filter matches every name.
+func parseNameFilter(filter string) (func(name string) bool, error) {
+	if filter == "" {
+		return func(string) bool { return true }, nil
+	}
+	matches := nameFilterRegex.FindStringSubmatch(strings.TrimSpace(filter))
+	if matches == nil {
+		return nil, fmt.Errorf("unsupported filter %q", filter)
+	}
+	parts := strings.Split(matches[1], "*")
+	for i, part := range parts {
+		parts[i] = regexp.QuoteMeta(part)
+	}
+	pattern := regexp.MustCompile("^" + strings.Join(parts, ".*") + "$")
+	return pattern.MatchString, nil
 }

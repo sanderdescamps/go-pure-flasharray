@@ -1,8 +1,11 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/sanderdescamps/go-pure-flasharray/internal/fakearray"
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
@@ -29,7 +32,7 @@ func NewExportCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "export",
 		Short: "Export data from the mock API server",
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) (resultErr error) {
 			logger := slog.New(NewCobraLogHandler(cmd.OutOrStdout(), getLogLevel()))
 			logger.Info("Set logger", "level", getLogLevel())
 			cfg := flashclient.ClientConfig{
@@ -44,6 +47,13 @@ func NewExportCommand() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("failed to create REST client: %w", err)
 			}
+			defer func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+				defer cancel()
+				if err := client.Close(ctx); err != nil {
+					resultErr = errors.Join(resultErr, fmt.Errorf("failed to close client: %w", err))
+				}
+			}()
 
 			if err := fakearray.ExportArrayToDir(cmd.Context(), client, exportDir); err != nil {
 				return fmt.Errorf("failed to export array to directory: %w", err)

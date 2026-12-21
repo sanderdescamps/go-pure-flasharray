@@ -2,6 +2,7 @@ package mock
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -180,7 +181,7 @@ func DeleteConnectionsHandler(array *fakearray.Array, logger *slog.Logger) http.
 				for _, volumeId := range volumeIds {
 					err := array.DeleteHostGroupConnection(hostGroupName, volumeId)
 					if err != nil {
-						if err == fakearray.ErrNotFound {
+						if errors.Is(err, fakearray.ErrNotFound) {
 							logger.WarnContext(r.Context(), "Connection not found during deletion", "host_group", hostGroupName, "volume_id", volumeId)
 							httpJsonError(w, fmt.Sprintf("Connection not found for host group %s and volume %s", hostGroupName, volumeId), http.StatusNotFound)
 						} else {
@@ -197,7 +198,7 @@ func DeleteConnectionsHandler(array *fakearray.Array, logger *slog.Logger) http.
 				for _, volumeId := range volumeIds {
 					err := array.DeleteHostConnection(hostName, volumeId)
 					if err != nil {
-						if err == fakearray.ErrNotFound {
+						if errors.Is(err, fakearray.ErrNotFound) {
 							logger.WarnContext(r.Context(), "Connection not found during deletion", "host", hostName, "volume_id", volumeId)
 							httpJsonError(w, fmt.Sprintf("Connection not found for host %s and volume %s", hostName, volumeId), http.StatusNotFound)
 						} else {

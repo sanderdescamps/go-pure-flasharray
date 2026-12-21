@@ -87,6 +87,7 @@ func PatchVolumeHandler(array *fakearray.Array, logger *slog.Logger) http.Handle
 			}
 		} else {
 			httpJsonError(w, "Missing 'ids' query parameter or 'names' query parameter", http.StatusBadRequest)
+			return
 		}
 
 		var volumePatch flashclient.VolumePatch
@@ -128,21 +129,39 @@ func PostVolumeHandler(array *fakearray.Array, logger *slog.Logger) http.Handler
 			return
 		}
 
-		addToPromotionGroupIds := splitQueryParam(r.URL.Query().Get("add_to_promotion_group_ids"))
-		addToPromotionGroupNames := splitQueryParam(r.URL.Query().Get("add_to_promotion_group_names"))
-		if len(addToPromotionGroupNames) > 0 && addToPromotionGroupNames[0] != "" {
-			for _, name := range addToPromotionGroupNames {
+		groupIDs := splitQueryParam(r.URL.Query().Get("add_to_protection_group_ids"))
+		groupNames := splitQueryParam(r.URL.Query().Get("add_to_protection_group_names"))
+		if len(groupNames) > 0 {
+			for _, name := range groupNames {
 				pg, err := array.GetProtectionGroupByName(name)
 				if err != nil {
 					logger.ErrorContext(r.Context(), "Failed to get protection group", "name", name, "error", err)
 					httpJsonError(w, fmt.Sprintf("Protection group with name %s not found", name), http.StatusNotFound)
 					return
 				}
-				addToPromotionGroupIds = append(addToPromotionGroupIds, pg.Id)
+				groupIDs = append(groupIDs, pg.Id)
 			}
 		}
-		slices.Sort(addToPromotionGroupIds)
-		addToPromotionGroupIds = slices.Compact(addToPromotionGroupIds)
+		slices.Sort(groupIDs)
+		groupIDs = slices.Compact(groupIDs)
+		for _, id := range groupIDs {
+			if _, err := array.GetProtectionGroup(id); err != nil {
+				httpJsonError(w, fmt.Sprintf("Protection group with ID %s not found", id), http.StatusNotFound)
+				return
+			}
+			for _, member := range array.ProtectionGroupsHostMembers {
+				if member.Group.Id == id {
+					httpJsonError(w, "Protection group already has host members", http.StatusBadRequest)
+					return
+				}
+			}
+			for _, member := range array.ProtectionGroupsHostGroupMembers {
+				if member.Group.Id == id {
+					httpJsonError(w, "Protection group already has host group members", http.StatusBadRequest)
+					return
+				}
+			}
+		}
 
 		var volumePost flashclient.VolumePost
 		err := json.NewDecoder(r.Body).Decode(&volumePost)
@@ -165,6 +184,12 @@ func PostVolumeHandler(array *fakearray.Array, logger *slog.Logger) http.Handler
 				logger.ErrorContext(r.Context(), "Failed to add volume", "name", name, "error", err)
 				httpJsonError(w, fmt.Sprintf("Failed to add volume: %v", err), http.StatusInternalServerError)
 				return
+			}
+			for _, id := range groupIDs {
+				if _, err := array.AddProtectionGroupVolumeMember(id, volume.Id); err != nil {
+					httpJsonError(w, fmt.Sprintf("Failed to add volume to protection group: %v", err), http.StatusInternalServerError)
+					return
+				}
 			}
 			logger.DebugContext(r.Context(), "Added volume", "name", name, "id", volume.Id)
 			volumes = append(volumes, *volume)

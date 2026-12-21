@@ -75,7 +75,7 @@ func (fa *FlashClient) GetArrays(ctx context.Context) ([]Array, error) {
 		return nil, fmt.Errorf("failed to get arrays, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) GetArray(ctx context.Context) (*Array, error) {

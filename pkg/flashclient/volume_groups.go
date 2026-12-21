@@ -55,7 +55,7 @@ func (fa *FlashClient) GetVolumeGroups(ctx context.Context) ([]VolumeGroup, erro
 		}
 		return nil, fmt.Errorf("failed to get volume groups, got status code %d", res.StatusCode())
 	}
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) GetVolumeGroup(ctx context.Context, id string) (*VolumeGroup, error) {
@@ -217,5 +217,5 @@ func (fa *FlashClient) GetVolumeGroupMembers(ctx context.Context, id string) ([]
 		}
 		return nil, fmt.Errorf("failed to get volume group members, got status code %d", res.StatusCode())
 	}
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }

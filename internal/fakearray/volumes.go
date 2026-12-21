@@ -294,6 +294,13 @@ func (array *Array) UpdateVolume(id string, volumePatch flashclient.VolumePatch)
 						updatedVolume.VolumeGroup = flashclient.VolumeGroupShort{}
 					}
 				}
+				// Moving a volume renames it to "<volume group>/<volume>" or strips the prefix.
+				_, volumeName := splitVolumeName(updatedVolume.Name)
+				if updatedVolume.VolumeGroup.Name != "" {
+					updatedVolume.Name = updatedVolume.VolumeGroup.Name + "/" + volumeName
+				} else {
+					updatedVolume.Name = volumeName
+				}
 			}
 
 			if err := validateVolume(&updatedVolume); err != nil {
@@ -311,6 +318,9 @@ func (array *Array) UpdateVolume(id string, volumePatch flashclient.VolumePatch)
 func (array *Array) EradicateVolume(id string) error {
 	for i := range array.Volumes {
 		if array.Volumes[i].Id == id {
+			if !array.Volumes[i].Destroyed {
+				return ErrVolumeNotDestroyed
+			}
 			array.Volumes = append(array.Volumes[:i], array.Volumes[i+1:]...)
 			_ = array.removeVolumeFromAnyProtectionGroup(id)
 			return nil

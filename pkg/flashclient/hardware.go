@@ -39,5 +39,5 @@ func (fa *FlashClient) GetHardware(ctx context.Context) ([]Hardware, error) {
 		}
 		return nil, fmt.Errorf("failed to get hardware, got status code %d", res.StatusCode())
 	}
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }

@@ -45,5 +45,5 @@ func (fa *FlashClient) GetAlerts(ctx context.Context) ([]Alert, error) {
 		return nil, fmt.Errorf("failed to get alerts, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }

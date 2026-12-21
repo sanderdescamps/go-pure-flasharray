@@ -120,7 +120,21 @@ func (array *Array) UpdateVolumeGroup(id string, vgPatch flashclient.VolumeGroup
 				array.VolumeGroups[i].PriorityAdjustment = *vgPatch.PriorityAdjustment
 			}
 			if vgPatch.QoS != nil {
-				array.VolumeGroups[i].QoS = *vgPatch.QoS
+				qos := &array.VolumeGroups[i].QoS
+				if vgPatch.QoS.IopsLimit != nil {
+					if *vgPatch.QoS.IopsLimit < 0 {
+						qos.IopsLimit = nil
+					} else {
+						qos.IopsLimit = vgPatch.QoS.IopsLimit
+					}
+				}
+				if vgPatch.QoS.BandwidthLimit != nil {
+					if *vgPatch.QoS.BandwidthLimit < 0 {
+						qos.BandwidthLimit = nil
+					} else {
+						qos.BandwidthLimit = vgPatch.QoS.BandwidthLimit
+					}
+				}
 			}
 			return array.VolumeGroups[i], nil
 		}
@@ -137,6 +151,9 @@ func (array *Array) DestroyVolumeGroup(id string) error {
 func (array *Array) EradicateVolumeGroup(id string) error {
 	for i := range array.VolumeGroups {
 		if array.VolumeGroups[i].Id == id {
+			if !array.VolumeGroups[i].Destroyed {
+				return fmt.Errorf("volume group with ID %s is not yet destroyed", id)
+			}
 			array.VolumeGroups = append(array.VolumeGroups[:i], array.VolumeGroups[i+1:]...)
 			return nil
 		}
@@ -147,10 +164,10 @@ func (array *Array) EradicateVolumeGroup(id string) error {
 func (array *Array) GetVolumeGroupMembers(volumeGroupIds []string, volumeIds []string) ([]flashclient.VolumeGroupMember, error) {
 	members := []flashclient.VolumeGroupMember{}
 	for _, volume := range array.Volumes {
-		if volume.Destroyed {
+		if volume.Destroyed || volume.VolumeGroup.Id == "" {
 			continue
 		}
-		if len(volumeIds) < 1 || slices.Contains(volumeIds, volume.Name) {
+		if len(volumeIds) < 1 || slices.Contains(volumeIds, volume.Id) {
 			if len(volumeGroupIds) < 1 || slices.Contains(volumeGroupIds, volume.VolumeGroup.Id) {
 				members = append(members, flashclient.VolumeGroupMember{
 					Group:  volume.VolumeGroup,

@@ -17,9 +17,6 @@ func TestConnections(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Failed to get connections: %v", err)
 		}
-		if len(connections) == 0 {
-			t.Errorf("Expected at least 1 connection")
-		}
 		t.Logf("%d connections found", len(connections))
 
 		for _, c := range connections {

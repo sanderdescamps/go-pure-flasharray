@@ -1,114 +1,47 @@
 package flashclient_test
 
 import (
-	"slices"
-	"sort"
+	"reflect"
 	"testing"
 
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
-	"github.com/stretchr/testify/assert"
 )
 
 func TestApiVersion(t *testing.T) {
-
-	t.Run("ApiVersion_compare_lessthan", func(t *testing.T) {
-		if flashclient.VersionLessThan("v1.2", "1.3") != true {
-			t.Errorf("ApiVersionLessThan failed: expected v1.2 to be smaller than 1.3")
-		}
-		if flashclient.VersionLessThan("1.2", "1.2.1") != true {
-			t.Errorf("ApiVersionLessThan failed: expected 1.2 to be smaller than 1.2.1")
-		}
-		if flashclient.VersionLessThan("1.2.0", "1.2.1") != true {
-			t.Errorf("ApiVersionLessThan failed: expected 1.2.0 to be smaller than 1.2.1")
-		}
-		if flashclient.VersionLessThan("1.2.0", "1.2.0.0") != true {
-			t.Errorf("ApiVersionLessThan failed: expected 1.2.0 to be smaller than 1.2.0.0")
-		}
-		if flashclient.VersionLessThan("1.2", "1.2") != false {
-			t.Errorf("ApiVersionLessThan failed: expected 1.2 not to be smaller than 1.2")
-		}
-		if flashclient.VersionLessThan("1.2.1", "1.2") != false {
-			t.Errorf("ApiVersionLessThan failed: expected 1.2.1 not to be smaller than 1.2")
-		}
-		if flashclient.VersionLessThan("2.1", "1.2") != false {
-			t.Errorf("ApiVersionLessThan failed: expected 2.1 not to be smaller than 1.2")
-		}
-	})
-
-	t.Run("ApiVersion_compare_equal", func(t *testing.T) {
-		if flashclient.VersionEqual("v1.2", "1.3") != false {
-			t.Errorf("ApiVersionEqual failed: expected v1.2 not to be equal to 1.3")
-		}
-		if flashclient.VersionEqual("1.2", "1.2.1") != false {
-			t.Errorf("ApiVersionEqual failed: expected 1.2 not to be equal to 1.2.1")
-		}
-		if flashclient.VersionEqual("1.2.0", "1.2.1") != false {
-			t.Errorf("ApiVersionEqual failed: expected 1.2.0 not to be equal to 1.2.1")
-		}
-		if flashclient.VersionEqual("1.2.0", "1.2.0.0") != false {
-			t.Errorf("ApiVersionEqual failed: expected 1.2.0 not to be equal to 1.2.0.0")
-		}
-		if flashclient.VersionEqual("1.2", "1.2") != true {
-			t.Errorf("ApiVersionEqual failed: expected 1.2 to be equal to 1.2")
-		}
-		if flashclient.VersionEqual("1.2.1", "1.2") != false {
-			t.Errorf("ApiVersionEqual failed: expected 1.2.1 not to be equal to 1.2")
-		}
-		if flashclient.VersionEqual("2.1", "1.2") != false {
-			t.Errorf("ApiVersionEqual failed: expected 2.1 not to be equal to 1.2")
-		}
-	})
-
-	t.Run("ApiVersion_sort", func(t *testing.T) {
-		versions := flashclient.ApiVersions{
-			"1.06", "1.1", "2.4", "2.1", "1.2.1", "1.2.0", "2.2", "2.3", "1.2", "1.2.0.5", "1.2.0",
-		}
-
-		correctOrder := flashclient.ApiVersions{
-			"1.1", "1.2", "1.2.0", "1.2.0", "1.2.0.5", "1.2.1", "1.06", "2.1", "2.2", "2.3", "2.4",
-		}
-		sort.Sort(versions)
-		if slices.Compare(versions, correctOrder) != 0 {
-			t.Errorf("ApiVersion sort failed: expected %v, got %v", correctOrder, versions)
-		}
-	})
-
-	t.Run("ApiVersion_invalid_version", func(t *testing.T) {
-		assert.Panics(t, func() {
-			flashclient.VersionLessThan("1.2", "invalid")
-		}, "Expected panic for invalid version string")
-
-		assert.Panics(t, func() {
-			flashclient.VersionLessThan("invalid", "1.2")
-		}, "Expected panic for invalid version string")
-
-		assert.Panics(t, func() {
-			flashclient.VersionEqual("invalid2", "invalid1")
-		}, "Expected panic for invalid version string")
-
-		assert.Panics(t, func() {
-			flashclient.VersionEqual("invalid1", "invalid2")
-		}, "Expected panic for invalid version string")
-
-		assert.Panics(t, func() {
-			flashclient.VersionEqual("1.2.invalid", "1.2.invalid")
-		}, "Expected panic for invalid version string")
-	})
-
-	t.Run("ApiVersion_contains", func(t *testing.T) {
-		versions := flashclient.ApiVersions{
-			"1.06", "1.1", "2.4", "2.1", "1.2.1", "1.2.0", "2.2", "2.3", "1.2",
-		}
-		assert.True(t, versions.Contains("1.2.0"), "Expected versions to contain 1.2.0")
-		assert.False(t, versions.Contains("3.0"), "Expected versions not to contain 3.0")
-	})
-
-	t.Run("ApiVersion_latest", func(t *testing.T) {
-		versions := flashclient.ApiVersions{
-			"1.06", "1.1", "2.4", "2.1", "1.2.1", "1.2.0", "2.2", "2.3", "1.2",
-		}
-		assert.Equal(t, "2.4", versions.Latest(), "Expected latest version to be 2.4")
-
-		assert.Equal(t, "", flashclient.ApiVersions{}.Latest(), "Expected latest version to be empty for an empty list")
-	})
+	tests := []struct {
+		a, b       string
+		less, same bool
+		wantErr    bool
+	}{
+		{"v1.2", "1.3", true, false, false},
+		{"1.2", "1.2.0", true, false, false},
+		{"2.10", "2.9", false, false, false},
+		{"v2.01", "2.1", false, true, false},
+		{"1.2.invalid", "1.2", false, false, true},
+		{"2.1", "invalid", false, false, true},
+	}
+	for _, test := range tests {
+		t.Run(test.a+"_"+test.b, func(t *testing.T) {
+			less, err := flashclient.VersionLessThan(test.a, test.b)
+			if (err != nil) != test.wantErr || (!test.wantErr && less != test.less) {
+				t.Fatalf("VersionLessThan = %v, %v", less, err)
+			}
+			equal, err := flashclient.VersionEqual(test.a, test.b)
+			if (err != nil) != test.wantErr || (!test.wantErr && equal != test.same) {
+				t.Fatalf("VersionEqual = %v, %v", equal, err)
+			}
+		})
+	}
+	versions := flashclient.ApiVersions{"2.2", "1.9", "2.10"}
+	original := append(flashclient.ApiVersions(nil), versions...)
+	latest, err := versions.Latest()
+	if err != nil || latest != "2.10" || !reflect.DeepEqual(versions, original) {
+		t.Fatalf("Latest = %q, %v; versions = %v", latest, err, versions)
+	}
+	if _, err := (flashclient.ApiVersions{"2.1", "invalid"}).Latest(); err == nil {
+		t.Fatal("Latest accepted an invalid version")
+	}
+	if _, err := (flashclient.ApiVersions{}).Latest(); err == nil {
+		t.Fatal("Latest accepted an empty list")
+	}
 }

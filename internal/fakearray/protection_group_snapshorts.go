@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -135,7 +136,53 @@ func (array *Array) CreateProtectionGroupSnapshot(sourceId string, post flashcli
 		Suffix:  suffix,
 	}
 
-	return array.AddProtectionGroupSnapshot(newSnap)
+	members, err := array.GetVolumeMembersOfProtectionGroup(sourcePG.Id, nil)
+	if err != nil {
+		return nil, fmt.Errorf("error retrieving volume members of protection group %s: %w", sourcePG.Name, err)
+	}
+
+	snapshot, err := array.AddProtectionGroupSnapshot(newSnap)
+	if err != nil {
+		return nil, err
+	}
+
+	// Like a real array, snapshot every member volume as "<pg>.<suffix>.<volume>".
+	for _, member := range members {
+		volume, err := array.GetVolume(member.Member.Id)
+		if err != nil {
+			return nil, fmt.Errorf("error retrieving member volume %s: %w", member.Member.Id, err)
+		}
+		volumeName := volume.Name
+		if i := strings.LastIndex(volumeName, "/"); i >= 0 {
+			volumeName = volumeName[i+1:]
+		}
+		if _, err := array.AddVolumeSnapshot(flashclient.VolumeSnapshot{
+			FixedReference: flashclient.FixedReference{
+				Name: fmt.Sprintf("%s.%s", snapshotName, volume.Name),
+			},
+			Created:     newSnap.Created,
+			Provisioned: volume.Provisioned,
+			Source:      flashclient.Source{FixedReference: volume.FixedReference},
+			Suffix:      volumeName,
+			Context:     volume.Context.FixedReference,
+			VolumeGroup: volume.VolumeGroup.FixedReference,
+		}); err != nil {
+			return nil, fmt.Errorf("error creating volume snapshot for member volume %s: %w", volume.Name, err)
+		}
+	}
+
+	return snapshot, nil
+}
+
+// protectionGroupSnapshotVolumeSnapshots returns the member volume snapshots of the protection group snapshot with the given name.
+func (array *Array) protectionGroupSnapshotVolumeSnapshots(snapshotName string) []*flashclient.VolumeSnapshot {
+	result := []*flashclient.VolumeSnapshot{}
+	for _, volumeSnapshot := range array.VolumeSnapshots {
+		if strings.HasPrefix(volumeSnapshot.Name, snapshotName+".") {
+			result = append(result, volumeSnapshot)
+		}
+	}
+	return result
 }
 
 func (array *Array) UpdateProtectionGroupSnapshot(id string, snapshotPatch flashclient.ProtectionGroupSnapshotPatchBody) (*flashclient.ProtectionGroupSnapshot, error) {
@@ -146,6 +193,9 @@ func (array *Array) UpdateProtectionGroupSnapshot(id string, snapshotPatch flash
 			}
 			if snapshotPatch.Destroyed != nil {
 				array.ProtectionGroupSnapshots[i].Destroyed = *snapshotPatch.Destroyed
+				for _, volumeSnapshot := range array.protectionGroupSnapshotVolumeSnapshots(array.ProtectionGroupSnapshots[i].Name) {
+					volumeSnapshot.Destroyed = *snapshotPatch.Destroyed
+				}
 			}
 
 			if snapshotPatch.EradicationConfig != nil {
@@ -170,6 +220,10 @@ func (array *Array) EradicateProtectionGroupSnapshot(id string) error {
 			if !array.ProtectionGroupSnapshots[i].Destroyed {
 				return fmt.Errorf("protection group snapshot with ID %s is not yet destroyed", id)
 			}
+			volumeSnapshots := array.protectionGroupSnapshotVolumeSnapshots(array.ProtectionGroupSnapshots[i].Name)
+			array.VolumeSnapshots = slices.DeleteFunc(array.VolumeSnapshots, func(s *flashclient.VolumeSnapshot) bool {
+				return slices.Contains(volumeSnapshots, s)
+			})
 			array.ProtectionGroupSnapshots = append(array.ProtectionGroupSnapshots[:i], array.ProtectionGroupSnapshots[i+1:]...)
 			return nil
 		}

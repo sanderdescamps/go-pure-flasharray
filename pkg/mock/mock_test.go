@@ -3,24 +3,29 @@ package mock_test
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/mock"
 )
 
 func TestMock(t *testing.T) {
 	t.Run("start-mock", func(t *testing.T) {
-		server := mock.NewMock(nil, mock.WithDisableAuth(), mock.WithAddr("localhost", 8081))
-		errCh := make(chan error)
+		server := mock.NewMock(nil, mock.WithDisableAuth())
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		errCh := make(chan error, 1)
 		go func() {
-			errCh <- server.ListenAndServe()
+			errCh <- server.Serve(listener)
 		}()
-		time.Sleep(5 * time.Second) // Give the server a moment to start
-		_ = server.Shutdown(t.Context())
+		if err := server.Shutdown(t.Context()); err != nil {
+			t.Fatal(err)
+		}
 		if err := <-errCh; !errors.Is(err, http.ErrServerClosed) {
 			t.Fatalf("Failed to start mock server: %v", err)
 		}

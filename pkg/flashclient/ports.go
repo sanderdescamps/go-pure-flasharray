@@ -33,5 +33,5 @@ func (fa *FlashClient) GetPorts(ctx context.Context) ([]Port, error) {
 		}
 		return nil, fmt.Errorf("failed to get ports, got status code %d", res.StatusCode())
 	}
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }

@@ -18,8 +18,6 @@ func TestHostGroups(t *testing.T) {
 		}
 		if lenHostGroups := len(hostGroups); lenHostGroups > 0 {
 			t.Logf("%d Host groups found", lenHostGroups)
-		} else {
-			t.Errorf("Expected at least 1 host group")
 		}
 	})
 

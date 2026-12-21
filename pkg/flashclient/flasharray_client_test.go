@@ -3,6 +3,7 @@ package flashclient_test
 import (
 	"context"
 	"fmt"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
+	"github.com/sanderdescamps/go-pure-flasharray/pkg/mock"
 )
 
 const (
@@ -18,11 +20,16 @@ const (
 	DEFAULT_API_TOKEN    = "fake-auth-token"
 )
 
-func init() {
+func TestMain(m *testing.M) {
 	if os.Getenv("PUREFA_TEST_ENDPOINT") == "" && os.Getenv("PUREFA_TEST_API_TOKEN") == "" {
-		os.Setenv("PUREFA_TEST_ENDPOINT", DEFAULT_API_ENDPOINT)
+		server := httptest.NewServer(mock.NewMock(nil).Handler)
+		os.Setenv("PUREFA_TEST_ENDPOINT", server.URL)
 		os.Setenv("PUREFA_TEST_API_TOKEN", DEFAULT_API_TOKEN)
+		code := m.Run()
+		server.Close()
+		os.Exit(code)
 	}
+	os.Exit(m.Run())
 }
 
 func readEnvs(t *testing.T) (string, string, flashclient.ClientConfig) {
@@ -159,7 +166,10 @@ func TestNewRestClient(t *testing.T) {
 		}
 		t.Logf("Client versions: %s", strings.Join(versions, ", "))
 
-		latest := versions.Latest()
+		latest, err := versions.Latest()
+		if err != nil {
+			t.Fatalf("Invalid API versions: %v", err)
+		}
 		if latest == "" {
 			t.Fatalf("Expected latest version to be non-empty")
 		}
@@ -177,7 +187,10 @@ func TestNewRestClient(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Failed to get API supported versions, got %v", err)
 		}
-		latest := versions.Latest()
+		latest, err := versions.Latest()
+		if err != nil {
+			t.Fatalf("Invalid API versions: %v", err)
+		}
 		if latest == "" {
 			t.Errorf("Expected a non-empty latest version")
 		} else {

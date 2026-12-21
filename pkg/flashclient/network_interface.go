@@ -97,5 +97,5 @@ func (fa *FlashClient) GetNetworkInterfaces(ctx context.Context) ([]NetworkInter
 		}
 		return nil, fmt.Errorf("failed to get network interfaces, got status code %d", res.StatusCode())
 	}
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }

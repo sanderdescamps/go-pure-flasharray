@@ -117,3 +117,32 @@ func TestValidateVolumeName(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdateVolumeGroupRenamesVolume(t *testing.T) {
+	array := &Array{}
+	volumeGroup, err := array.CreateVolumeGroup("vg", flashclient.VolumeGroupPost{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	volume, err := array.AddVolume(NewVolume("vol", flashclient.VolumePost{Provisioned: 1048576}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	moved, err := array.UpdateVolume(volume.Id, flashclient.VolumePatch{VolumeGroup: &flashclient.VolumePatchVolumeGroup{Id: &volumeGroup.Id}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if moved.Name != "vg/vol" {
+		t.Errorf("volume moved into a volume group is named %q, want %q", moved.Name, "vg/vol")
+	}
+
+	empty := ""
+	moved, err = array.UpdateVolume(volume.Id, flashclient.VolumePatch{VolumeGroup: &flashclient.VolumePatchVolumeGroup{Id: &empty}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if moved.Name != "vol" {
+		t.Errorf("volume moved out of a volume group is named %q, want %q", moved.Name, "vol")
+	}
+}

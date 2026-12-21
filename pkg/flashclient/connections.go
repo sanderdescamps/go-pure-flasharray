@@ -45,7 +45,7 @@ func (fa *FlashClient) GetConnections(ctx context.Context) ([]Connection, error)
 		return nil, fmt.Errorf("failed to get connections, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) GetConnectionsWithFilter(ctx context.Context, filter ...Filter) ([]Connection, error) {
@@ -77,7 +77,7 @@ func (fa *FlashClient) GetConnectionsWithFilter(ctx context.Context, filter ...F
 		return nil, fmt.Errorf("failed to get connections, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) CreateHostConnections(ctx context.Context, hostNames []string, volumeIds []string, post ConnectionPostBody) ([]Connection, error) {

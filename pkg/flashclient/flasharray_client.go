@@ -46,7 +46,7 @@ func (t *Token) ExpiresSoon() bool {
 func (fa *FlashClient) RefreshSession(ctx context.Context) error {
 	fa.tokenLock.Lock()
 	defer fa.tokenLock.Unlock()
-	if fa.xAuthToken == nil || fa.xAuthToken.ExpiresSoon() {
+	if fa.xAuthToken == nil || (!fa.xAuthToken.Expires.IsZero() && fa.xAuthToken.ExpiresSoon()) {
 		// Get new token
 		res, err := resty.New().
 			SetBaseURL(fa.endPoint + "/api/" + fa.apiVersion).
@@ -75,10 +75,7 @@ func (fa *FlashClient) RefreshSession(ctx context.Context) error {
 			return fmt.Errorf("login response missing x-auth-token header")
 		}
 
-		fa.xAuthToken = &Token{
-			Token:   xAuthToken,
-			Expires: time.Now().Add(time.Duration(5) * time.Minute),
-		}
+		fa.xAuthToken = &Token{Token: xAuthToken}
 	}
 	return nil
 }
@@ -169,17 +166,35 @@ func NewFlashClient(endpoint string, apitoken string, config ...ClientConfig) (*
 	apiVersion := ""
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if apiVersions, err := GetAPISupportedVersions(ctx, endpoint, cfg.Insecure); err != nil {
+	apiVersions, err := GetAPISupportedVersions(ctx, endpoint, cfg.Insecure)
+	if err != nil {
 		return nil, fmt.Errorf("failed to get supported API versions: %w", err)
-	} else if strings.EqualFold(cfg.ApiVersion, "latest") || cfg.ApiVersion == "" {
-		apiVersion = apiVersions.Latest()
-	} else if !apiVersions.Contains(cfg.ApiVersion) {
-		return nil, fmt.Errorf("API version %s is not supported by the FlashArray, supported versions are: %v", cfg.ApiVersion, apiVersions)
+	}
+	latest, err := apiVersions.Latest()
+	if err != nil {
+		return nil, fmt.Errorf("invalid supported API versions: %w", err)
+	}
+	if strings.EqualFold(cfg.ApiVersion, "latest") || cfg.ApiVersion == "" {
+		apiVersion = latest
 	} else {
-		apiVersion = cfg.ApiVersion
+		for _, version := range apiVersions {
+			equal, err := VersionEqual(version, cfg.ApiVersion)
+			if err != nil {
+				return nil, fmt.Errorf("invalid requested API version: %w", err)
+			}
+			if equal {
+				apiVersion = version
+				break
+			}
+		}
+		if apiVersion == "" {
+			return nil, fmt.Errorf("API version %s is not supported by the FlashArray, supported versions are: %v", cfg.ApiVersion, apiVersions)
+		}
 	}
 
-	if VersionLessThan(apiVersion, "2.0") {
+	if less, err := VersionLessThan(apiVersion, "2.0"); err != nil {
+		return nil, fmt.Errorf("invalid API version: %w", err)
+	} else if less {
 		return nil, fmt.Errorf("API version %s is not supported by the FlashArray, minimum supported version is 2.0", apiVersion)
 	}
 

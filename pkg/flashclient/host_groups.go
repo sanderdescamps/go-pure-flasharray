@@ -59,7 +59,7 @@ func (fa *FlashClient) GetHostGroups(ctx context.Context) ([]HostGroup, error) {
 		return nil, fmt.Errorf("failed to get host groups, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) GetHostGroup(ctx context.Context, name string) (*HostGroup, error) {
@@ -243,7 +243,7 @@ func (fa *FlashClient) GetHostGroupMembersWithFilter(ctx context.Context, filter
 		return nil, fmt.Errorf("failed to get host group members, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 // AddHostGroupMembers adds members to a host group. It returns the added members.

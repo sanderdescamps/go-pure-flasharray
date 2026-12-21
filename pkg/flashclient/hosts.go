@@ -124,7 +124,7 @@ func (fa *FlashClient) GetHosts(ctx context.Context) ([]Host, error) {
 		return nil, fmt.Errorf("failed to get hosts, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) GetHost(ctx context.Context, name string) (*Host, error) {

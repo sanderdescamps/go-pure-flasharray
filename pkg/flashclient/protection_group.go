@@ -1,7 +1,9 @@
 package flashclient
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 )
@@ -86,14 +88,41 @@ type ReplicationSchedule struct {
 	SnapshotSchedule
 	// The range of time when to suspend replication.
 	// To clear the blackout period, set to an empty string ("").
-	Blackout TimeWindow `json:"blackout"`
+	Blackout *TimeWindow `json:"blackout,omitempty"`
 }
 
 type TimeWindow struct {
+	// Clear requests the API's empty-string representation for the entire window.
+	Clear bool `json:"-"`
 	//The window start time. Measured in milliseconds since midnight. The time must be set on the hour. (e.g., `18000000`, which is equal to 5:00 AM).
-	Start string `json:"start,omitempty"`
+	Start *ClearableInt64 `json:"start,omitempty"`
 	// The window end time. Measured in milliseconds since midnight. The time must be set on the hour. (e.g., `28800000`, which is equal to 8:00 AM).
-	End string `json:"end,omitempty"`
+	End *ClearableInt64 `json:"end,omitempty"`
+}
+
+func (window TimeWindow) MarshalJSON() ([]byte, error) {
+	if window.Clear {
+		if window.Start != nil || window.End != nil {
+			return nil, fmt.Errorf("a cleared time window cannot specify start or end")
+		}
+		return []byte(`""`), nil
+	}
+	type timeWindow TimeWindow
+	return json.Marshal(timeWindow(window))
+}
+
+func (window *TimeWindow) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(data, []byte(`""`)) {
+		*window = TimeWindow{Clear: true}
+		return nil
+	}
+	type timeWindow TimeWindow
+	var parsed timeWindow
+	if err := json.Unmarshal(data, &parsed); err != nil {
+		return err
+	}
+	*window = TimeWindow(parsed)
+	return nil
 }
 
 type SnapshotSchedule struct {
@@ -101,11 +130,11 @@ type SnapshotSchedule struct {
 	// Measured in seconds since midnight.
 	// The `at` value is only used if the `frequency` parameter is in days
 	// (e.g., `259200000`, which is equal to 3 days).
-	At int64 `json:"at"`
+	At *int64 `json:"at,omitempty"`
 	// If set to `true`, the policy is enabled.
-	Enabled bool `json:"enabled"`
+	Enabled *bool `json:"enabled,omitempty"`
 	// The frequency of the scheduled action. Measured in milliseconds.
-	Frequency int64 `json:"frequency"`
+	Frequency *int64 `json:"frequency,omitempty"`
 }
 
 type RetentionPolicy struct {
@@ -168,7 +197,7 @@ func (fa *FlashClient) GetProtectionGroups(ctx context.Context) ([]ProtectionGro
 		return nil, fmt.Errorf("failed to get protection groups, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) GetProtectionGroup(ctx context.Context, id string) (*ProtectionGroup, error) {
@@ -333,7 +362,7 @@ func (fa *FlashClient) GetAllProtectionGroupHostMembers(ctx context.Context) ([]
 		return nil, fmt.Errorf("failed to get protection group host members, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) GetProtectionGroupHostMembers(ctx context.Context, pgId string) ([]ProtectionGroupHostMember, error) {
@@ -357,7 +386,7 @@ func (fa *FlashClient) GetProtectionGroupHostMembers(ctx context.Context, pgId s
 		return nil, fmt.Errorf("failed to get protection group host members, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) AddHostToProtectionGroup(ctx context.Context, pgId string, hostName string) error {
@@ -426,7 +455,7 @@ func (fa *FlashClient) GetAllProtectionGroupHostGroupMembers(ctx context.Context
 		return nil, fmt.Errorf("failed to get protection group host group members, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) GetProtectionGroupHostGroupMembers(ctx context.Context, pgId string) ([]ProtectionGroupHostGroupMember, error) {
@@ -450,7 +479,7 @@ func (fa *FlashClient) GetProtectionGroupHostGroupMembers(ctx context.Context, p
 		return nil, fmt.Errorf("failed to get protection group host group members, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) AddHostGroupToProtectionGroup(ctx context.Context, pgId string, hostGroupName string) error {
@@ -519,7 +548,7 @@ func (fa *FlashClient) GetAllProtectionGroupVolumeMembers(ctx context.Context) (
 		return nil, fmt.Errorf("failed to get protection group volume members, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) GetProtectionGroupVolumeMembers(ctx context.Context, pgId string) ([]ProtectionGroupVolumeMember, error) {
@@ -543,7 +572,7 @@ func (fa *FlashClient) GetProtectionGroupVolumeMembers(ctx context.Context, pgId
 		return nil, fmt.Errorf("failed to get protection group volume members, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) AddVolumeToProtectionGroup(ctx context.Context, pgId string, volumeId string) error {

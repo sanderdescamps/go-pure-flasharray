@@ -95,13 +95,6 @@ func NewArray(arrayOptions ...ArrayOption) *Array {
 	return array
 }
 
-func NewArrayWithTestData(arrayOptions ...ArrayOption) *Array {
-	array := NewArray(arrayOptions...)
-	// Populate the array with test data
-
-	return array
-}
-
 func (array *Array) SetLogger(logger *slog.Logger) {
 	array.logger = logger
 }
@@ -256,6 +249,20 @@ func (array *Array) LoadFromBytes(name string, results []byte) error {
 		}
 		array.ProtectionGroupsVolumeMembers = items
 		return nil
+	} else if matcher("volume_snapshots")(name) || matcher("volume-snapshots")(name) {
+		items, err := readItemsFromResultBytes[flashclient.VolumeSnapshot](results)
+		if err != nil {
+			return err
+		}
+		array.VolumeSnapshots = items
+		return nil
+	} else if matcher("protection_group_snapshots")(name) || matcher("protection-group-snapshots")(name) {
+		items, err := readItemsFromResultBytes[flashclient.ProtectionGroupSnapshot](results)
+		if err != nil {
+			return err
+		}
+		array.ProtectionGroupSnapshots = items
+		return nil
 	} else if matcher("volumes")(name) {
 		items, err := readItemsFromResultBytes[flashclient.Volume](results)
 		if err != nil {
@@ -349,42 +356,6 @@ func VersionsSaveFunc(fileName string, versions flashclient.ApiVersions) SaveFun
 		return nil
 	}
 }
-
-// func NewArrayWithTestData(arrayOptions ...ArrayOption) (*Array, error) {
-// 	testData := testdata.TestData
-// 	array := NewArray()
-// 	err := fs.WalkDir(testData, ".", func(path string, d fs.DirEntry, err error) error {
-// 		if err != nil {
-// 			return err
-// 		}
-// 		if d.IsDir() {
-// 			return nil
-// 		}
-// 		if filepath.Ext(path) != ".json" {
-// 			return nil
-// 		}
-// 		file, err := testData.Open(path)
-// 		if err != nil {
-// 			return err
-// 		}
-// 		defer file.Close()
-
-// 		data, err := io.ReadAll(file)
-// 		if err != nil {
-// 			return err
-// 		}
-
-// 		err = array.LoadFromBytes(filepath.Base(path), data)
-// 		if err != nil && !errors.Is(err, ErrUnknownResourceType) {
-// 			return fmt.Errorf("failed to load mock data from file %s: %w", path, err)
-// 		}
-// 		return nil
-// 	})
-// 	if err != nil {
-// 		return nil, fmt.Errorf("failed to load mock data from FS: %w", err)
-// 	}
-// 	return array, nil
-// }
 
 func NewArrayFromDir(dir string, arrayOptions ...ArrayOption) (*Array, error) {
 
@@ -539,6 +510,7 @@ func (array *Array) SaveToDir(dirPath string) error {
 	exporters = append(exporters, ResourceSaveFunc("protection_groups_members_host.json", &array.ProtectionGroupsHostMembers))
 	exporters = append(exporters, ResourceSaveFunc("protection_groups_members_host_group.json", &array.ProtectionGroupsHostGroupMembers))
 	exporters = append(exporters, ResourceSaveFunc("protection_groups_members_volume.json", &array.ProtectionGroupsVolumeMembers))
+	exporters = append(exporters, ResourceSaveFunc("protection_group_snapshots.json", &array.ProtectionGroupSnapshots))
 	exporters = append(exporters, ResourceSaveFunc("pods.json", &array.Pods))
 	exporters = append(exporters, ResourceSaveFunc("volumes.json", &array.Volumes))
 	exporters = append(exporters, ResourceSaveFunc("volume_groups.json", &array.VolumeGroups))

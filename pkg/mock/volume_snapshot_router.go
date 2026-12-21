@@ -22,6 +22,12 @@ func InitVolumeSnapshotRouter(r *mux.Router, array *fakearray.Array, logger *slo
 
 func GetVolumeSnapshotsHandler(array *fakearray.Array, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		matchesFilter, err := parseNameFilter(r.URL.Query().Get("filter"))
+		if err != nil {
+			httpJsonError(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+
 		sourceIds := splitQueryParam(r.URL.Query().Get("source_ids"))
 		for _, name := range splitQueryParam(r.URL.Query().Get("source_names")) {
 			volume, err := array.GetVolumeByName(name)
@@ -63,6 +69,9 @@ func GetVolumeSnapshotsHandler(array *fakearray.Array, logger *slog.Logger) http
 		} else {
 			snapshots = array.GetVolumeSnapshots()
 		}
+		snapshots = slices.DeleteFunc(snapshots, func(s flashclient.VolumeSnapshot) bool {
+			return !matchesFilter(s.Name)
+		})
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)

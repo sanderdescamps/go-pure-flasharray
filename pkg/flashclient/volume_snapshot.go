@@ -135,7 +135,7 @@ func (fa *FlashClient) GetVolumeSnapshots(ctx context.Context) ([]VolumeSnapshot
 		}
 		return nil, fmt.Errorf("failed to get volume snapshots, got status code %d", res.StatusCode())
 	}
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) GetVolumeSnapshotsForVolume(ctx context.Context, volumeIds ...string) ([]VolumeSnapshot, error) {
@@ -158,7 +158,7 @@ func (fa *FlashClient) GetVolumeSnapshotsForVolume(ctx context.Context, volumeId
 		}
 		return nil, fmt.Errorf("failed to get volume snapshots, got status code %d", res.StatusCode())
 	}
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) GetVolumeSnapshot(ctx context.Context, snapshotId string) (*VolumeSnapshot, error) {
@@ -244,7 +244,7 @@ func (fa *FlashClient) GetProtectionGroupSnapshotVolumeSnapshots(ctx context.Con
 		return nil, fmt.Errorf("failed to get volume snapshots, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) CreateVolumeSnapshot(ctx context.Context, volumeId string, snapshotPost VolumeSnapshotPostBody) (*VolumeSnapshot, error) {

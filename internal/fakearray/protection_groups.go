@@ -155,9 +155,9 @@ func (array *Array) protectionGroupIsHostGroupMember(pgId string, hostGroupName 
 	return false
 }
 
-func (array *Array) protectionGroupIsVolumeMember(pgId string, volumeName string) bool {
+func (array *Array) protectionGroupIsVolumeMember(pgId string, volumeId string) bool {
 	for _, member := range array.ProtectionGroupsVolumeMembers {
-		if member.Group.Id == pgId && member.Member.Name == volumeName {
+		if member.Group.Id == pgId && member.Member.Id == volumeId {
 			return true
 		}
 	}

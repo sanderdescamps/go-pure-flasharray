@@ -1,235 +1,209 @@
 # go-pure-flasharray
 
-!! Message from maintainer: This project is currently under development. Don't use it on any production system. I'm currently looking for a test environment to properly validate the code. Once past that, I will delete this message and release v1.0.0. 
-
-## About
-
-A Go client library for the Pure Storage FlashArray REST API v2, along with an HTTP mock server for testing.
-
-## Packages
-
-| Package | Description |
-|---------|-------------|
-| `pkg/flashclient` | FlashArray REST API client |
-| `pkg/mock` | In-process mock server for use in tests |
-| `cmd/mock` | Standalone mock server binary |
+A Go client for the Pure Storage FlashArray REST API v2, with an in-memory HTTP mock.
+The project is pre-1.0; APIs may change.
 
 ## Installation
 
-```bash
-go get github.com/sanderdescamps/go-pure-flasharray
+Requires Go 1.26.5 or later:
+
+```sh
+go get github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient
 ```
 
-## API Client
-
-### Creating a client
+## Client
 
 ```go
-import "github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
+package main
 
-client, err := flashclient.NewRestClient(
-    "https://my-flasharray.example.com",
-    "my-api-token",
-)
-if err != nil {
-    log.Fatal(err)
-}
-defer client.Close()
-```
-
-The client automatically negotiates the latest supported API version. To pin a specific version or configure other options, pass a `ClientConfig`:
-
-```go
-cfg := flashclient.ClientConfig{
-    ApiVersion: "2.40",
-    UserAgent:  "my-app/1.0",
-    Insecure:   true,  // skip TLS verification
-    Debug:      false,
-}
-
-client, err := flashclient.NewRestClient("https://my-flasharray.example.com", "my-api-token", cfg)
-```
-
-### Supported resources
-
-The client provides methods for the following resources:
-
-| Resource | Key methods |
-|----------|-------------|
-| Arrays | `GetArrays()` |
-| Volumes | `GetVolumes()`, `GetVolume(id)`, `GetVolumeByName(name)`, `CreateVolume(name, post)`, `UpdateVolume(id, patch)`, `DeleteVolume(id)` |
-| Hosts | `GetHosts()`, `GetHost(id)`, `GetHostByName(name)`, `CreateHost(name, post)`, `UpdateHost(id, patch)`, `DeleteHost(id)` |
-| Host Groups | `GetHostGroups()`, `GetHostGroupByName(name)`, `CreateHostGroup(name)`, `UpdateHostGroup(id, patch)`, `DeleteHostGroup(id)` |
-| Connections | `GetConnections()`, `CreateHostConnections(hostNames, volumeIds, post)`, `CreateHostGroupConnections(hostGroupNames, volumeIds, post)`, `DeleteConnections(hostNames, volumeIds)` |
-| Pods | `GetPods()`, `GetPod(id)`, `GetPodByName(name)`, `CreatePod(name, post)`, `UpdatePod(id, patch)`, `DeletePod(id)` |
-| Volume Groups | `GetVolumeGroups()`, `GetVolumeGroup(id)` |
-| Volume Snapshots | `GetVolumeSnapshots()`, `GetVolumeSnapshot(id)` |
-| Protection Groups | `GetProtectionGroups()`, `GetProtectionGroupByName(name)` |
-| Alerts | `GetAlerts()` |
-| Controllers | `GetControllers()` |
-| Drives | `GetDrives()` |
-| Hardware | `GetHardware()` |
-| Network Interfaces | `GetNetworkInterfaces()` |
-| Ports | `GetPorts()` |
-
-### Example: listing and creating volumes
-
-```go
-// List all volumes
-volumes, err := client.GetVolumes()
-if err != nil {
-    log.Fatal(err)
-}
-for _, v := range volumes {
-    fmt.Printf("Volume: %s  ID: %s  Size: %d bytes\n", v.Name, v.Id, v.Provisioned)
-}
-
-// Create a 100 GiB volume
-provisioned := int64(100 * 1024 * 1024 * 1024)
-vol, err := client.CreateVolume("my-volume", flashclient.VolumePost{
-    Provisioned: provisioned,
-})
-if err != nil {
-    log.Fatal(err)
-}
-fmt.Printf("Created volume: %s (%s)\n", vol.Name, vol.Id)
-```
-
-### Example: connecting a host to a volume
-
-```go
-// Create a host with FC WWNs
-host, err := client.CreateHost("my-host", flashclient.HostPostBody{
-    WWNs: []string{"21:00:00:24:ff:aa:bb:cc"},
-})
-if err != nil {
-    log.Fatal(err)
-}
-
-// Connect the host to the volume
-connections, err := client.CreateHostConnections(
-    []string{host.Name},
-    []string{vol.Id},
-    flashclient.ConnectionPostBody{},
-)
-if err != nil {
-    log.Fatal(err)
-}
-fmt.Printf("Connected host %s to volume %s (LUN %d)\n",
-    connections[0].Host.Name, connections[0].Volume.Name, *connections[0].Lun)
-```
-
-## Mock Server
-
-The mock server implements the FlashArray REST API in memory, making it suitable for integration tests without a real array.
-
-### Using the mock in tests
-
-```go
 import (
-    "testing"
-    "github.com/sanderdescamps/go-pure-flasharray/internal/fakearray"
-    "github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
-    "github.com/sanderdescamps/go-pure-flasharray/pkg/mock"
+	"context"
+	"log"
+	"os"
+	"time"
+
+	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
 )
 
-func TestMyCode(t *testing.T) {
-    // Start a mock server with embedded test data
-    array, err := fakearray.NewArrayWithTestData()
-    if err != nil {
-        t.Fatal(err)
-    }
+func main() {
+	client, err := flashclient.NewFlashClient(os.Getenv("PUREFA_ENDPOINT"), os.Getenv("PUREFA_API_TOKEN"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := client.Close(ctx); err != nil {
+			log.Print(err)
+		}
+	}()
 
-    server := mock.NewMock(array)
-    go server.Start("127.0.0.1", 8080)
-    defer server.Stop()
-
-    // Connect the client to the mock
-    client, err := flashclient.NewRestClient("http://127.0.0.1:8080", "fake-auth-token")
-    if err != nil {
-        t.Fatal(err)
-    }
-    defer client.Close()
-
-    volumes, err := client.GetVolumes()
-    // ...
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	volumes, err := client.GetVolumes(ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, volume := range volumes {
+		log.Printf("%s: %d bytes", volume.Name, volume.Provisioned)
+	}
 }
 ```
 
-To start with an empty array instead:
+`NewFlashClient` negotiates the latest advertised version using a five-second
+timeout. Pass a `ClientConfig` to pin `ApiVersion` or configure `RequestID`,
+`UserAgent`, `Debug`, or `Insecure`. TLS verification is enabled by default;
+set `Insecure` only for trusted test environments. Requests and `Close` accept
+a context; callers should supply appropriate deadlines. Authentication sessions
+are refreshed after an unauthorized response.
+
+List methods follow continuation tokens. Individual getters wrap
+`flashclient.ErrNotFound` for HTTP 404 and empty successful results; other
+array errors are returned as `*flashclient.PureErrorResponse` when available.
+Real arrays may report missing resources as HTTP 400 instead.
+
+The client supports arrays, alerts, controllers, drives, hardware, network
+interfaces and ports (read-only), plus volumes, volume groups, snapshots,
+hosts, host groups, connections, pods and protection groups. Resource methods
+take a context first. `Destroy*` marks a resource destroyed; `Eradicate*`
+permanently removes it. Hosts and host groups are addressed by name and use
+`Delete*` methods.
+
+Version comparison helpers (`VersionLessThan`, `VersionEqual`, `Latest`, and
+`Contains`) return errors for invalid versions; `Latest` does not reorder its
+input.
+
+## Mock server
+
+`mock.NewMock` starts with an **empty** array. There is no bundled test data.
+Populate it through API calls. For in-process tests, use its HTTP handler with
+`httptest`:
 
 ```go
-array := fakearray.NewArray()
-server := mock.NewMock(array)
+package myapp_test
+
+import (
+	"context"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
+	"github.com/sanderdescamps/go-pure-flasharray/pkg/mock"
+)
+
+func TestWithMock(t *testing.T) {
+	server := httptest.NewServer(mock.NewMock(nil).Handler)
+	t.Cleanup(server.Close)
+
+	client, err := flashclient.NewFlashClient(server.URL, "fake-auth-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := client.Close(ctx); err != nil {
+			t.Error(err)
+		}
+	})
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	volume, err := client.CreateVolume(ctx, "test-volume", flashclient.VolumePost{
+		Provisioned: 1024 * 1024,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := client.GetVolume(ctx, volume.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Name != "test-volume" {
+		t.Fatalf("got volume %q", got.Name)
+	}
+}
 ```
 
-To load data from a directory exported from a real array:
+To load an exported directory instead, construct the handler with:
 
 ```go
-array, err := fakearray.NewArrayFromDir("/path/to/export")
+arrayMock, err := mock.NewMockFromExport("/path/to/export", nil,
+	mock.WithAPIToken("my-test-token"))
+if err != nil {
+	t.Fatal(err)
+}
+server := httptest.NewServer(arrayMock.Handler)
+t.Cleanup(server.Close)
 ```
 
-### Running the mock server binary
+Pass the same token to `NewFlashClient`. Both constructors accept a logger
+(`nil` discards logs) and options such as `WithAPIToken`, `WithUsername`,
+`WithAddr`, and `WithDisableAuth`. The default API token is `fake-auth-token`;
+the library's default username is `fake-auth-user`. `WithDisableAuth` bypasses
+resource request authentication, but the login endpoint still checks the API
+token.
 
-Build and run the standalone binary:
+The mock implements a subset of the API and is not a substitute for testing
+against an array; in particular, some error status codes differ.
 
-```bash
+### Standalone server
+
+```sh
 go build -o go-purefa-mock ./cmd/mock
 
-# Start with embedded test data (no auth)
-./go-purefa-mock run --test-data --disable-auth
+# Start an empty mock with the default credentials.
+./go-purefa-mock run
 
-# Start with data exported from a real array
-./go-purefa-mock run --data-dir ./tests/gi-export-san20010 --disable-auth
+# Load an export and choose the listen address and port.
+./go-purefa-mock run --data-dir /path/to/export --address 127.0.0.1 --port 8080
 
-# Start with custom credentials on a specific address
-./go-purefa-mock run --test-data --username admin --api-token my-token --address 0.0.0.0 --port 9090
+# Configure credentials for an isolated test environment.
+./go-purefa-mock run --username test-user --api-token my-test-token --port 9090
 ```
 
-| Flag | Default | Description |
-|------|---------|-------------|
+| Run flag | Default | Description |
+|----------|---------|-------------|
 | `--address`, `-a` | `127.0.0.1` | Listen address |
 | `--port`, `-p` | `8080` | Listen port |
-| `--username`, `-u` | `pureuser` | Auth username |
-| `--api-token`, `-t` | `fake-auth-token` | Auth API token |
-| `--test-data`, `-e` | false | Use embedded test data |
-| `--data-dir`, `-d` | — | Load test data from directory (mutually exclusive with `--test-data`) |
-| `--disable-auth`, `-s` | false | Disable authentication checks |
-| `--log`, `-l` | `info` | Log level (`debug`, `info`, `warn`, `error`) |
+| `--username`, `-u` | `pureuser` | Username returned by login |
+| `--api-token`, `-t` | `fake-auth-token` | API token checked by login |
+| `--data-dir`, `-d` | empty | Load data from an export directory |
+| `--disable-auth`, `-s` | false | Bypass resource authentication |
+| `--log`, `-l` | `info` | Global log level: `debug`, `info`, `warn`, or `error` |
 
-### Exporting data from a real array
+Use `--disable-auth` only for isolated testing. Login still requires the
+configured API token. Run `./go-purefa-mock run --help` for current options.
 
-The `export` command connects to a live FlashArray and dumps its state to a directory. The resulting directory can be used as `--data-dir` input for the mock server.
+### Export
 
-```bash
-./go-purefa-mock export \
-    --endpoint https://my-flasharray.example.com \
-    --api-token my-api-token \
-    --export-dir ./my-array-export \
-    --insecure
+```sh
+./go-purefa-mock export --endpoint https://array.example.com \
+  --api-token "$PUREFA_API_TOKEN" --export-dir ./array-export
 ```
 
-## Running tests
+The exporter requests a defined set of endpoints, which may depend on the
+array version and permissions. It reports an error if any request or write
+fails; an unsuccessful export can leave partial files in the destination.
+Use `--version` to pin the API version and `--insecure` only for a trusted
+test environment when TLS verification cannot be used. Run
+`./go-purefa-mock export --help` for all options. Exported data may contain
+sensitive configuration; protect the directory.
 
-Tests use the mock server automatically when no real array environment variables are set.
+## Tests
 
-```bash
-export PUREFA_TEST_ENDPOINT="https://pure-test.example.com"
-export PUREFA_TEST_API_TOKEN="****"
-export PUREFA_TEST_INSECURE=true
-
+```sh
 go test ./...
+go vet ./...
 ```
 
-To run tests against a real FlashArray, set the following environment variables:
-
-| Variable | Description |
-|----------|-------------|
-| `PUREFA_TEST_ENDPOINT` | Array endpoint URL |
-| `PUREFA_TEST_API_TOKEN` | API token |
-| `PUREFA_TEST_INSECURE` | Set to `true` to skip TLS verification |
-| `PUREFA_TEST_API_VERSION` | Pin a specific API version |
-| `PUREFA_TEST_DEBUG` | Set to `true` to enable request debug logging |
+Without environment variables, client integration tests use an ephemeral,
+empty in-process mock. To run them against an existing array, set both
+`PUREFA_TEST_ENDPOINT` and `PUREFA_TEST_API_TOKEN`; optional settings are
+`PUREFA_TEST_INSECURE`, `PUREFA_TEST_API_VERSION`, `PUREFA_TEST_DEBUG`,
+`PUREFA_TEST_USER_AGENT`, and `PUREFA_TEST_REQUEST_ID`. These tests create,
+modify, and delete resources: use only an appropriate test array.
 
 ## License
 

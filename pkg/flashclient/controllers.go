@@ -33,5 +33,5 @@ func (fa *FlashClient) GetControllers(ctx context.Context) ([]Controller, error)
 		}
 		return nil, fmt.Errorf("failed to get controllers, got status code %d", res.StatusCode())
 	}
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }

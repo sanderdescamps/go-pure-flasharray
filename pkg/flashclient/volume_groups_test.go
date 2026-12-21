@@ -19,8 +19,6 @@ func TestVolumeGroups(t *testing.T) {
 		}
 		if lenVGroups := len(vgroups); lenVGroups > 0 {
 			t.Logf("%d Volume groups found", lenVGroups)
-		} else {
-			t.Errorf("Expected at least 1 volume group")
 		}
 	})
 

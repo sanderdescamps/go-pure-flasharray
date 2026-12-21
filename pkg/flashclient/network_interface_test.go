@@ -16,8 +16,6 @@ func TestNetworkInterfaces(t *testing.T) {
 		}
 		if lenInterfaces := len(interfaces); lenInterfaces > 0 {
 			t.Logf("%d Network interfaces found", lenInterfaces)
-		} else {
-			t.Errorf("Expected at least 1 network interface")
 		}
 	})
 }

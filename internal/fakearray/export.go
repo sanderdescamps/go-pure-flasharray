@@ -254,18 +254,69 @@ func ApiPathExporterFunc(ctx context.Context, client *flashclient.FlashClient, a
 		fileName += ".json"
 	}
 	return func(dir string) error {
-		client.RefreshSession(ctx)
+		if err := client.RefreshSession(ctx); err != nil {
+			return fmt.Errorf("failed to refresh session for %s: %w", apiPath, err)
+		}
 
-		var result any
-		res, err := client.RestClient.R().SetContext(ctx).
-			SetResult(&result).
-			Get(apiPath)
-		if err != nil {
-			return fmt.Errorf("failed to get API result for %s: %w", apiPath, err)
-		} else if res.StatusCode() == http.StatusNotFound {
-			return fmt.Errorf("API path %s not found (404): %w", apiPath, ErrExportOnInvalidPath)
-		} else if res.StatusCode() != http.StatusOK {
-			return fmt.Errorf("failed to get API result for %s, got status code %d", apiPath, res.StatusCode())
+		var result map[string]json.RawMessage
+		var items []json.RawMessage
+		seen := make(map[string]bool)
+		token := ""
+		for {
+			var page map[string]json.RawMessage
+			request := client.RestClient.R().SetContext(ctx).SetResult(&page)
+			if token != "" {
+				request.SetQueryParam("continuation_token", token)
+			}
+			res, err := request.Get(apiPath)
+			if err != nil {
+				return fmt.Errorf("failed to get API result for %s: %w", apiPath, err)
+			} else if res.StatusCode() == http.StatusNotFound {
+				return fmt.Errorf("API path %s not found (404): %w", apiPath, ErrExportOnInvalidPath)
+			} else if res.StatusCode() != http.StatusOK {
+				return fmt.Errorf("failed to get API result for %s, got status code %d", apiPath, res.StatusCode())
+			}
+			if result == nil {
+				result = page
+			}
+			var pageItems []json.RawMessage
+			if raw, ok := page["items"]; ok {
+				if err := json.Unmarshal(raw, &pageItems); err != nil {
+					return fmt.Errorf("invalid items for %s: %w", apiPath, err)
+				}
+				items = append(items, pageItems...)
+			}
+			token = res.Header().Get("x-next-token")
+			if token == "" && len(page["continuation_token"]) > 0 {
+				if err := json.Unmarshal(page["continuation_token"], &token); err != nil {
+					return fmt.Errorf("invalid continuation token for %s: %w", apiPath, err)
+				}
+			}
+			var more bool
+			if len(page["more_items_remaining"]) > 0 {
+				if err := json.Unmarshal(page["more_items_remaining"], &more); err != nil {
+					return fmt.Errorf("invalid pagination status for %s: %w", apiPath, err)
+				}
+			}
+			if token == "" {
+				if more {
+					return fmt.Errorf("incomplete export for %s: more items remain without a continuation token", apiPath)
+				}
+				break
+			}
+			if seen[token] {
+				return fmt.Errorf("incomplete export for %s: repeated continuation token", apiPath)
+			}
+			seen[token] = true
+		}
+		if len(seen) > 0 {
+			data, err := json.Marshal(items)
+			if err != nil {
+				return fmt.Errorf("marshal items for %s: %w", fileName, err)
+			}
+			result["items"] = data
+			delete(result, "continuation_token")
+			result["more_items_remaining"] = json.RawMessage("false")
 		}
 		data, err := json.MarshalIndent(result, "", "  ")
 		if err != nil {
@@ -303,15 +354,15 @@ func ExportArrayToDir(ctx context.Context, client *flashclient.FlashClient, dirP
 
 	exporters = append(exporters, allExporters(ctx, client)...)
 
+	var exportErrors []error
 	for _, exporter := range exporters {
-		err := exporter(dirPath)
-		if errors.Is(err, ErrExportOnInvalidPath) {
-			fmt.Printf("Warning: %v\n", err)
-		} else if err != nil {
-			fmt.Printf("Warning: %v\n", err)
-			// return err
+		if err := exporter(dirPath); err != nil {
+			exportErrors = append(exportErrors, err)
+			if ctx.Err() != nil {
+				break
+			}
 		}
 	}
 
-	return nil
+	return errors.Join(exportErrors...)
 }

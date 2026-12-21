@@ -17,19 +17,17 @@ type Qos struct {
 
 // Custom JSON marshal is required to encode negative limits as empty strings. This allows to disable the limit by setting a negative value.
 func (qos Qos) MarshalJSON() ([]byte, error) {
-	encodeLimit := func(limit *int64) any {
+	encodeLimit := func(limit *int64) *ClearableInt64 {
 		if limit == nil {
 			return nil
 		}
-		if *limit < 0 {
-			return ""
-		}
-		return *limit
+		value := ClearableInt64(*limit)
+		return &value
 	}
 
 	return json.Marshal(struct {
-		BandwidthLimit any `json:"bandwidth_limit,omitempty"`
-		IopsLimit      any `json:"iops_limit,omitempty"`
+		BandwidthLimit *ClearableInt64 `json:"bandwidth_limit,omitempty"`
+		IopsLimit      *ClearableInt64 `json:"iops_limit,omitempty"`
 	}{
 		BandwidthLimit: encodeLimit(qos.BandwidthLimit),
 		IopsLimit:      encodeLimit(qos.IopsLimit),
@@ -49,15 +47,15 @@ func (qos *Qos) UnmarshalJSON(data []byte) error {
 		if len(data) == 0 {
 			return current, nil
 		}
-		if string(data) == `""` {
-			unlimited := int64(-1)
-			return &unlimited, nil
-		}
-		var limit *int64
+		var limit *ClearableInt64
 		if err := json.Unmarshal(data, &limit); err != nil {
 			return nil, err
 		}
-		return limit, nil
+		if limit == nil {
+			return nil, nil
+		}
+		value := int64(*limit)
+		return &value, nil
 	}
 
 	updated := *qos
@@ -169,7 +167,7 @@ func (fa *FlashClient) GetVolumes(ctx context.Context) ([]Volume, error) {
 		return nil, fmt.Errorf("failed to get volumes, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) GetVolume(ctx context.Context, id string) (*Volume, error) {
@@ -298,7 +296,7 @@ func (fa *FlashClient) CreateVolume(ctx context.Context, name string, volumePost
 }
 
 // RestoreVolume restores a volume from a snapshot or another source.
-// The 'overwrite' parameter must be specified when the source is provided.
+// The overwrite parameter controls whether an existing volume may be replaced.
 func (fa *FlashClient) RestoreVolume(ctx context.Context, name string, overwrite bool, volumePost VolumePost) (*Volume, error) {
 	err := fa.RefreshSession(ctx)
 	if err != nil {
@@ -312,11 +310,9 @@ func (fa *FlashClient) RestoreVolume(ctx context.Context, name string, overwrite
 		SetBody(&volumePost).
 		SetResult(&result)
 	if volumePost.Source != nil {
-		if volumePost.Overwrite != nil {
-			req.SetQueryParam("overwrite", strconv.FormatBool(*volumePost.Overwrite))
-		} else {
-			return nil, fmt.Errorf("overwrite must be specified when source is provided")
-		}
+		req.SetQueryParam("overwrite", strconv.FormatBool(overwrite))
+	} else {
+		return nil, fmt.Errorf("source must be specified when restoring a volume")
 	}
 
 	res, err := req.Post(uri)

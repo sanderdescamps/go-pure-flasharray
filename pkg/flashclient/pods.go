@@ -67,7 +67,7 @@ func (fa *FlashClient) GetPods(ctx context.Context) ([]Pod, error) {
 		return nil, fmt.Errorf("failed to get pods, got status code %d", res.StatusCode())
 	}
 
-	return result.Items, nil
+	return collectPages(fa, res, result)
 }
 
 func (fa *FlashClient) GetPod(ctx context.Context, id string) (*Pod, error) {

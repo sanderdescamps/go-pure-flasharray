@@ -52,3 +52,24 @@ func TestVolumeGroupNameValidationOnCreateAndUpdate(t *testing.T) {
 		t.Fatalf("failed update changed the name to %q", volumeGroup.Name)
 	}
 }
+
+func TestUpdateVolumeGroupQoS(t *testing.T) {
+	array := &Array{}
+	iops, bandwidth := int64(500000), int64(1048576)
+	volumeGroup, err := array.CreateVolumeGroup("vg", flashclient.VolumeGroupPost{QoS: &flashclient.Qos{IopsLimit: &iops, BandwidthLimit: &bandwidth}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	clear := int64(-1)
+	updated, err := array.UpdateVolumeGroup(volumeGroup.Id, flashclient.VolumeGroupPatch{QoS: &flashclient.Qos{IopsLimit: &clear}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.QoS.IopsLimit != nil {
+		t.Errorf("negative IOPS limit was stored as %d instead of clearing the limit", *updated.QoS.IopsLimit)
+	}
+	if updated.QoS.BandwidthLimit == nil || *updated.QoS.BandwidthLimit != bandwidth {
+		t.Errorf("omitted bandwidth limit changed to %v", updated.QoS.BandwidthLimit)
+	}
+}

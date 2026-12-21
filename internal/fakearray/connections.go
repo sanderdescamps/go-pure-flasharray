@@ -100,11 +100,6 @@ func (array *Array) CreateHostConnection(hostName string, volumeId string, post 
 		return nil, err
 	}
 
-	//check if connection already exist for this host
-	if conns := array.GetConnections(ConnectionsWithHostNames(hostName)); len(conns) > 0 {
-		return nil, fmt.Errorf("connections already exist for this host %s", hostName)
-	}
-
 	var lun *int64 = nil
 	if post.Lun != nil {
 		lun = post.Lun
@@ -142,10 +137,10 @@ func (array *Array) CreateHostGroupConnection(hostGroupName string, volumeId str
 		return nil, err
 	}
 
-	//check if any connections already exist for member of the host group
+	// Validate all members before creating any connections.
 	for _, member := range hostGroupMembers {
-		if conns := array.GetConnections(ConnectionsWithHostNames(member.Member.Name)); len(conns) > 0 {
-			return nil, fmt.Errorf("connections already exist for one or more members of the host group")
+		if array.ConnectionExists(member.Member.Name, volumeId) {
+			return nil, fmt.Errorf("connection already exists for host %s and volume %s: %w", member.Member.Name, volumeId, ErrAlreadyExists)
 		}
 	}
 
@@ -204,10 +199,13 @@ func (array *Array) DeleteHostConnection(hostName string, volumeId string) error
 
 func (array *Array) DeleteHostGroupConnection(hostGroupName string, volumeId string) error {
 	found := false
-	for i, connection := range array.Connections {
+	for i := 0; i < len(array.Connections); {
+		connection := array.Connections[i]
 		if connection.HostGroup.Name == hostGroupName && connection.Volume.Id == volumeId {
 			array.Connections = append(array.Connections[:i], array.Connections[i+1:]...)
 			found = true
+		} else {
+			i++
 		}
 	}
 	if found {
