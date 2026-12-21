@@ -1,0 +1,93 @@
+package flashclient
+
+type FilterOption[T any] func(*T)
+
+// NameFilterBase provides a base struct for filters that include names.
+type NameFilterBase struct {
+	Names *[]string `json:"names,omitempty"`
+}
+
+func (b *NameFilterBase) setNames(names []string) {
+	b.Names = &names
+}
+
+func WithNames[T any, S interface {
+	*T
+	setNames([]string)
+}](names []string) FilterOption[T] {
+	return func(filter *T) {
+		S(filter).setNames(names)
+	}
+}
+
+// IdFilterBase provides a base struct for filters that include IDs.
+type IdFilterBase struct {
+	Ids *[]string `json:"ids,omitempty"`
+}
+
+func (b *IdFilterBase) setIds(ids []string) {
+	b.Ids = &ids
+}
+
+func WithIds[T any, S interface {
+	*T
+	setIds([]string)
+}](ids []string) FilterOption[T] {
+	return func(filter *T) {
+		S(filter).setIds(ids)
+	}
+}
+
+// GroupNamesFilterBase provides a base struct for filters that include group names.
+type GroupNamesFilterBase struct {
+	GroupNames *[]string `json:"group_names,omitempty"`
+}
+
+func (b *GroupNamesFilterBase) setGroupNames(groupNames []string) {
+	b.GroupNames = &groupNames
+}
+
+func WithGroupNames[T any, S interface {
+	*T
+	setGroupNames([]string)
+}](groupNames ...string) FilterOption[T] {
+	return func(filter *T) {
+		S(filter).setGroupNames(groupNames)
+	}
+}
+
+// HostNameFilterBase provides a base struct for filters that include host names.
+type HostNameFilterBase struct {
+	HostNames *[]string `json:"host_names,omitempty"`
+}
+
+func (b *HostNameFilterBase) setHostNames(hostNames []string) {
+	b.HostNames = &hostNames
+}
+
+func WithHostNames[T any, S interface {
+	*T
+	setHostNames([]string)
+}](hostNames ...string) FilterOption[T] {
+	return func(filter *T) {
+		S(filter).setHostNames(hostNames)
+	}
+}
+
+// DestroyedFilterBase provides a base struct for filters that include the destroyed status.
+type DestroyedFilterBase struct {
+	Destroyed *bool `json:"destroyed,omitempty"`
+}
+
+func (b *DestroyedFilterBase) setDestroyed(destroyed bool) {
+	b.Destroyed = &destroyed
+}
+
+func WithDestroyed[T any, S interface {
+	*T
+	setDestroyed(bool)
+}](destroyed bool) FilterOption[T] {
+	return func(filter *T) {
+		S(filter).setDestroyed(destroyed)
+	}
+}

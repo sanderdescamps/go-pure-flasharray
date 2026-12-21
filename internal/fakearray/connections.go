@@ -1,0 +1,215 @@
+package fakearray
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/sanderdescamps/go-pure-flasharray/pkg/flashclient"
+)
+
+func ConnectionsWithHostGroupNames(hostGroupNames ...string) func(*flashclient.Connection) bool {
+	return func(c *flashclient.Connection) bool {
+		return slices.Contains(hostGroupNames, c.HostGroup.Name)
+	}
+}
+
+func ConnectionsWithHostNames(hostNames ...string) func(*flashclient.Connection) bool {
+	return func(c *flashclient.Connection) bool {
+		return slices.Contains(hostNames, c.Host.Name)
+	}
+}
+
+func ConnectionsWithVolumeIds(volumeIds ...string) func(*flashclient.Connection) bool {
+	return func(c *flashclient.Connection) bool {
+		return slices.Contains(volumeIds, c.Volume.Id)
+	}
+}
+
+func (array *Array) nextAvailableLun(hostName string) *int64 {
+	for lun := int64(255); lun >= 1; lun-- {
+		available := true
+		for _, connection := range array.Connections {
+			if connection.Host.Name == hostName && connection.Lun != nil && *connection.Lun == lun {
+				available = false
+				break
+			}
+		}
+		if available {
+			return &lun
+		}
+	}
+
+	for lun := int64(255); lun <= 4095; lun++ {
+		available := true
+		for _, connection := range array.Connections {
+			if connection.Host.Name == hostName && connection.Lun != nil && *connection.Lun == lun {
+				available = false
+				break
+			}
+		}
+		if available {
+			return &lun
+		}
+	}
+	return nil
+}
+
+func (array *Array) GetConnections(filter ...Filter[flashclient.Connection]) []*flashclient.Connection {
+	var filteredConnections []*flashclient.Connection
+	for _, connection := range array.Connections {
+		matches := true
+		for _, f := range filter {
+			if !f(connection) {
+				matches = false
+				break
+			}
+		}
+		if matches {
+			filteredConnections = append(filteredConnections, connection)
+		}
+	}
+	return filteredConnections
+}
+
+func (array *Array) AddConnection(connection flashclient.Connection) (*flashclient.Connection, error) {
+	if array.ConnectionExists(connection.Host.Name, connection.Volume.Id) {
+		return nil, ErrAlreadyExists
+	}
+
+	array.Connections = append(array.Connections, &connection)
+	return &connection, nil
+}
+
+func (array *Array) ConnectionExists(hostName string, volumeId string) bool {
+	for _, connection := range array.Connections {
+		if connection.Host.Name == hostName && connection.Volume.Id == volumeId {
+			return true
+		}
+	}
+	return false
+}
+
+func (array *Array) CreateHostConnection(hostName string, volumeId string, post flashclient.ConnectionPostBody) (*flashclient.Connection, error) {
+	host, err := array.GetHost(hostName)
+	if err != nil {
+		return nil, err
+	}
+
+	volume, err := array.GetVolume(volumeId)
+	if err != nil {
+		return nil, err
+	}
+
+	var lun *int64 = nil
+	if post.Lun != nil {
+		lun = post.Lun
+	} else if len(host.IQNs) > 0 && host.IQNs[0] != "" {
+		lun = array.nextAvailableLun(hostName)
+	}
+
+	connection := flashclient.Connection{
+		Host:   host.HostShort,
+		Volume: volume.VolumeShort,
+		Lun: func() *int64 {
+			if lun == nil {
+				return nil
+			}
+			v := int64(*lun)
+			return &v
+		}(),
+	}
+
+	if post.ProtocolEndpoint != nil {
+		connection.ProtocolEndpoint = *post.ProtocolEndpoint
+	}
+
+	return array.AddConnection(connection)
+}
+
+func (array *Array) CreateHostGroupConnection(hostGroupName string, volumeId string, post flashclient.ConnectionPostBody) ([]*flashclient.Connection, error) {
+	volume, err := array.GetVolume(volumeId)
+	if err != nil {
+		return nil, err
+	}
+
+	hostGroupMembers, err := array.GetHostGroupMembers([]string{hostGroupName}, []string{})
+	if err != nil {
+		return nil, err
+	}
+
+	// Validate all members before creating any connections.
+	for _, member := range hostGroupMembers {
+		if array.ConnectionExists(member.Member.Name, volumeId) {
+			return nil, fmt.Errorf("connection already exists for host %s and volume %s: %w", member.Member.Name, volumeId, ErrAlreadyExists)
+		}
+	}
+
+	connections := []*flashclient.Connection{}
+	for _, member := range hostGroupMembers {
+		host, err := array.GetHost(member.Member.Name)
+		if err != nil {
+			return nil, err
+		}
+
+		var lun *int64 = nil
+		if post.Lun != nil {
+			lun = post.Lun
+		} else if len(host.IQNs) > 0 && host.IQNs[0] != "" {
+			lun = array.nextAvailableLun(member.Member.Name)
+		}
+
+		connection := flashclient.Connection{
+			Host:      host.HostShort,
+			HostGroup: host.HostGroup,
+			Volume:    volume.VolumeShort,
+			Lun: func() *int64 {
+				if lun == nil {
+					return nil
+				}
+				v := int64(*lun)
+				return &v
+			}(),
+		}
+
+		if post.ProtocolEndpoint != nil {
+			connection.ProtocolEndpoint = *post.ProtocolEndpoint
+		}
+
+		connections = append(connections, &connection)
+	}
+
+	for _, connection := range connections {
+		if _, err := array.AddConnection(*connection); err != nil {
+			return nil, err
+		}
+	}
+
+	return connections, nil
+}
+
+func (array *Array) DeleteHostConnection(hostName string, volumeId string) error {
+	for i, connection := range array.Connections {
+		if connection.Host.Name == hostName && connection.Volume.Id == volumeId {
+			array.Connections = append(array.Connections[:i], array.Connections[i+1:]...)
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+func (array *Array) DeleteHostGroupConnection(hostGroupName string, volumeId string) error {
+	found := false
+	for i := 0; i < len(array.Connections); {
+		connection := array.Connections[i]
+		if connection.HostGroup.Name == hostGroupName && connection.Volume.Id == volumeId {
+			array.Connections = append(array.Connections[:i], array.Connections[i+1:]...)
+			found = true
+		} else {
+			i++
+		}
+	}
+	if found {
+		return nil
+	}
+	return ErrNotFound
+}
